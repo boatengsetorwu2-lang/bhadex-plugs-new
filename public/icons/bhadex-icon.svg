@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#080808"/><path d="M118 112h276v70H198v65h174v67H198v86h-80z" fill="#ff263d"/><path d="M250 112h144v70H250z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<title>BHADEX PLUGS brand mark</title>
+<defs>
+  <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ff5265"/>
+    <stop offset="1" stop-color="#c90025"/>
+  </linearGradient>
+  <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff"/>
+    <stop offset="1" stop-color="#ffdce1"/>
+  </linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="#080808"/>
+<rect x="18" y="18" width="476" height="476" rx="98" fill="none" stroke="#ffffff" stroke-opacity=".13" stroke-width="8"/>
+<path d="M126 91h160c93 0 145 42 145 111 0 40-21 70-59 87 49 15 76 49 76 96 0 78-59 125-159 125H126V91zm84 72v93h72c43 0 65-16 65-47 0-30-22-46-65-46h-72zm0 160v112h79c47 0 71-19 71-56s-24-56-71-56h-79z" fill="url(#red)"/>
+<path d="M363 72v44M407 72v44" stroke="url(#shine)" stroke-width="22" stroke-linecap="round"/>
+<path d="M345 119h80" stroke="#ffffff" stroke-width="20" stroke-linecap="round"/>
+</svg>

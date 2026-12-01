@@ -14,9 +14,15 @@
   "icons": [
     {
       "src": "/icons/bhadex-app-icon.svg?v=black-red-white-20261202",
-      "sizes": "any",
+      "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "any"
+    },
+    {
+      "src": "/icons/bhadex-app-icon.svg?v=black-red-white-20261202",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }

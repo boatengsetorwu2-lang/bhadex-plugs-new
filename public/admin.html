@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080808">
-  <link rel="manifest" href="/admin.webmanifest?v=admin-app-20261203">
+  <link rel="manifest" href="/admin.webmanifest?v=admin-install-20261205">
   <link rel="icon" type="image/svg+xml" href="/icons/bhadex-app-icon.svg">
   <title>BHADEX PLUGS | Admin Dashboard</title>
 
@@ -2291,7 +2291,7 @@
       });
       installButton.addEventListener("click", async () => {
         if (!installPrompt) {
-          alert("If Chrome does not show an install prompt, open the Chrome menu (⋮) and choose Install app or Add to Home screen. Make sure this page is open in Chrome, not an in-app browser.");
+          alert("Chrome has not marked this admin page as installable yet. Open this link in the full Google Chrome app (not inside another app), reload it, and check again. If Chrome still has no Install option, the browser is not offering installation for this page yet.");
           return;
         }
         installPrompt.prompt();

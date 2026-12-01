@@ -1,5 +1,5 @@
-const CACHE_NAME="bhadex-public-v6-app-entry";
-const STATIC_ASSETS=["/styles.css","/app.js","/install.js","/announcement-banner.js","/icons/bhadex-icon.svg","/icons/bhadex-app-icon.svg","/manifest.webmanifest","/index.html","/app-start.html","/marketplace.html","/promotions.html"];
+const CACHE_NAME="bhadex-public-v7-app-shell";
+const STATIC_ASSETS=["/styles.css","/app.js","/install.js","/app-shell.js","/announcement-banner.js","/icons/bhadex-icon.svg","/icons/bhadex-app-icon.svg","/manifest.webmanifest","/index.html","/app-start.html","/marketplace.html","/promotions.html"];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(STATIC_ASSETS)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",event=>{

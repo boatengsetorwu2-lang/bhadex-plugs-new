@@ -13,16 +13,16 @@
   "theme_color": "#080808",
   "icons": [
     {
-      "src": "/icons/bhadex-liquid-app.jpg?v=liquid-20261202",
-      "sizes": "256x256",
-      "type": "image/jpeg",
+      "src": "/icons/bhadex-app-icon.svg?v=install-20261202",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icons/bhadex-liquid-app.jpg?v=liquid-20261202",
-      "sizes": "256x256",
-      "type": "image/jpeg",
-      "purpose": "maskable"
+      "src": "/icons/bhadex-app-icon.svg?v=install-20261202",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }

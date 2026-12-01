@@ -720,12 +720,13 @@
         <h2>Customer Support Tickets</h2>
         <p class="muted">Review customer requests, set priority and status, and send replies visible in the customer's account.</p>
         <p id="adminSupportMessage" class="message" aria-live="polite">Support tickets will load after login.</p>
-        <div style="display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:10px;margin:12px 0;">
-          <input id="adminSupportSearch" type="search" placeholder="Search ticket, customer, subject or reference...">
-          <select id="adminSupportCategoryFilter" aria-label="Filter support tickets by category">
-            <option value="">All categories</option><option value="GENERAL">General</option><option value="PAYMENT">Payment</option><option value="DELIVERY">Delivery</option><option value="ACCOUNT">Account</option><option value="PRODUCT">Product</option><option value="REFUND">Refund</option><option value="TECHNICAL">Technical</option>
-          </select>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0;">
+          <input id="adminSupportSearch" type="search" placeholder="Search ticket, customer or reference...">
+          <select id="adminSupportCategoryFilter" aria-label="Filter support tickets by category"><option value="">All categories</option><option value="GENERAL">General</option><option value="PAYMENT">Payment</option><option value="DELIVERY">Delivery</option><option value="ACCOUNT">Account</option><option value="PRODUCT">Product</option><option value="REFUND">Refund</option><option value="TECHNICAL">Technical</option></select>
+          <select id="adminSupportStatusFilter" aria-label="Filter support tickets by status"><option value="">All statuses</option><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="RESOLVED">Resolved</option><option value="CLOSED">Closed</option></select>
+          <select id="adminSupportPriorityFilter" aria-label="Filter support tickets by priority"><option value="">All priorities</option><option value="HIGH">High priority</option><option value="NORMAL">Normal priority</option><option value="LOW">Low priority</option></select>
         </div>
+        <p id="adminSupportSummary" class="muted" aria-live="polite"></p>
         <div id="adminSupportList"></div>
       </section>
 
@@ -1525,12 +1526,21 @@
       const list = document.getElementById("adminSupportList");
       const query = (document.getElementById("adminSupportSearch")?.value || "").trim().toLowerCase();
       const category = document.getElementById("adminSupportCategoryFilter")?.value || "";
+      const statusFilter = document.getElementById("adminSupportStatusFilter")?.value || "";
+      const priorityFilter = document.getElementById("adminSupportPriorityFilter")?.value || "";
       list.replaceChildren();
       const filtered = adminSupportTickets.filter(ticket => {
         const matchesCategory = !category || String(ticket.category || "GENERAL").toUpperCase() === category;
+        const matchesStatus = !statusFilter || String(ticket.status || "OPEN").toUpperCase() === statusFilter;
+        const matchesPriority = !priorityFilter || String(ticket.priority || "NORMAL").toUpperCase() === priorityFilter;
         const haystack = [ticket.ticket_reference, ticket.customer_email, ticket.subject, ticket.message, ticket.order_reference].join(" ").toLowerCase();
-        return matchesCategory && (!query || haystack.includes(query));
+        return matchesCategory && matchesStatus && matchesPriority && (!query || haystack.includes(query));
       });
+      const summary = document.getElementById("adminSupportSummary");
+      if (summary) {
+        const count = key => adminSupportTickets.filter(t => String(t.status || "OPEN").toUpperCase() === key).length;
+        summary.textContent = adminSupportTickets.length + " total · " + count("OPEN") + " open · " + count("IN_PROGRESS") + " in progress · " + count("RESOLVED") + " resolved · Showing " + filtered.length;
+      }
       if (!filtered.length) {
         const empty = document.createElement("p");
         empty.className = "muted";
@@ -1608,6 +1618,8 @@
     }
     document.getElementById("adminSupportSearch")?.addEventListener("input", renderAdminSupport);
     document.getElementById("adminSupportCategoryFilter")?.addEventListener("change", renderAdminSupport);
+    document.getElementById("adminSupportStatusFilter")?.addEventListener("change", renderAdminSupport);
+    document.getElementById("adminSupportPriorityFilter")?.addEventListener("change", renderAdminSupport);
 
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();

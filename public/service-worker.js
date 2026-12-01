@@ -1,5 +1,5 @@
-const CACHE_NAME="bhadex-public-v5-black-red-logo";
-const STATIC_ASSETS=["/styles.css","/app.js","/install.js","/announcement-banner.js","/icons/bhadex-icon.svg","/icons/bhadex-app-icon.svg","/manifest.webmanifest","/index.html","/marketplace.html","/promotions.html"];
+const CACHE_NAME="bhadex-public-v6-app-entry";
+const STATIC_ASSETS=["/styles.css","/app.js","/install.js","/announcement-banner.js","/icons/bhadex-icon.svg","/icons/bhadex-app-icon.svg","/manifest.webmanifest","/index.html","/app-start.html","/marketplace.html","/promotions.html"];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(STATIC_ASSETS)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",event=>{
@@ -7,8 +7,8 @@ self.addEventListener("fetch",event=>{
   if(request.method!=="GET"||url.origin!==self.location.origin)return;
   if(url.pathname.startsWith("/api/")||/\/(admin|account|payment|login|register|track|forgot-password)\.html$/i.test(url.pathname))return;
   if(request.mode==="navigate"){
-    if(!["/","/index.html","/marketplace.html","/promotions.html","/about.html","/faq.html"].includes(url.pathname))return;
-    event.respondWith(fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));}return response;}).catch(()=>caches.match(request).then(hit=>hit||caches.match("/marketplace.html"))));
+    if(!["/","/index.html","/marketplace.html","/app-start.html","/promotions.html","/about.html","/faq.html"].includes(url.pathname))return;
+    event.respondWith(fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));}return response;}).catch(()=>caches.match(request).then(hit=>hit||caches.match("/app-start.html"))));
     return;
   }
   if(STATIC_ASSETS.includes(url.pathname)){

@@ -1558,7 +1558,7 @@ async function loadProductAvailability() {
     const response = await fetch("/api/products/availability", { cache: "no-store" });
     if (!response.ok) throw new Error("Availability request failed.");
     const data = await response.json();
-    productAvailability = data.availability || Object.create(null);
+    productAvailability = Object.assign(Object.create(null), productAvailability, data.availability || {});
     renderProducts();
     const recommendations = document.getElementById("personalizedRecommendations");
     if (recommendations) { recommendations.remove(); initializePersonalizedRecommendations(); }
@@ -1584,7 +1584,7 @@ async function loadManagedProductCatalogue(){
       description:String(p.description||""),
       benefits:Array.isArray(p.benefits)?p.benefits.map(String):[]
     })).filter(p=>p.name&&p.prices.length&&p.prices.every(v=>Number.isFinite(v)&&v>0));
-    if(managed.length)products.splice(0,products.length,...managed);
+    if(managed.length){products.splice(0,products.length,...managed);managed.forEach(p=>{productAvailability[p.name]=p.availability!=="UNAVAILABLE";});}
   }catch(error){console.warn("Managed catalogue unavailable; using built-in catalogue:",error.message);}
 }
 

@@ -580,7 +580,7 @@ body {
   <section class="dashboard-card" id="notifications">
     <div class="notification-heading">
       <div><h2>Notifications</h2><p class="muted">Updates about your orders and account.</p></div>
-      <button type="button" class="secondary-button" id="markAllNotificationsRead">Mark all as read</button>
+      <div class="notification-actions"><button type="button" class="secondary-button" id="enableDeviceNotifications">Enable device alerts</button><button type="button" class="secondary-button" id="markAllNotificationsRead">Mark all as read</button></div>
     </div>
     <p id="notificationsMessage" class="muted" role="status">Loading notifications...</p>
     <div id="notificationsList" aria-live="polite"></div>
@@ -1086,6 +1086,25 @@ document.getElementById("priceAlertForm")?.addEventListener("submit",async event
 });
 
 
+// Optional device alerts: browser notifications are shown only while this account page is open.
+const deviceAlertButton=document.getElementById("enableDeviceNotifications");
+if(deviceAlertButton){
+  const updateDeviceAlertButton=()=>{
+    if(!("Notification" in window)){deviceAlertButton.textContent="Device alerts unavailable";deviceAlertButton.disabled=true;return;}
+    deviceAlertButton.textContent=Notification.permission==="granted"?"Device alerts enabled":Notification.permission==="denied"?"Device alerts blocked in browser":"Enable device alerts";
+  };
+  updateDeviceAlertButton();
+  deviceAlertButton.addEventListener("click",async()=>{
+    if(!("Notification" in window)){updateDeviceAlertButton();return;}
+    try{
+      const permission=await Notification.requestPermission();
+      updateDeviceAlertButton();
+      const message=document.getElementById("notificationsMessage");
+      message.textContent=permission==="granted"?"Device alerts enabled while BHADEX PLUGS is open. Background push alerts are not enabled.":permission==="denied"?"Notifications are blocked. You can change this in your browser's site settings.":"Notification permission was not granted.";
+    }catch(error){document.getElementById("notificationsMessage").textContent="Could not request notification permission.";}
+  });
+}
+
 // CUSTOMER NOTIFICATIONS
 async function loadNotifications() {
   const list = document.getElementById("notificationsList");
@@ -1095,6 +1114,17 @@ async function loadNotifications() {
     const result = await apiRequest("/api/features/customer/notifications");
     const items = Array.isArray(result.notifications) ? result.notifications : [];
     const unread = Number(result.unread || 0);
+    if("Notification" in window && Notification.permission==="granted"){
+      const key="bhadexDeviceAlertIds";
+      const current=items.filter(item=>!item.is_read).map(item=>String(item.id));
+      let previous=[];
+      try{previous=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(previous))previous=[];}catch{}
+      if(localStorage.getItem(key)!==null){
+        const fresh=items.filter(item=>!item.is_read&&!previous.includes(String(item.id)));
+        fresh.slice(0,3).forEach(item=>{try{new Notification(item.title||"BHADEX PLUGS update",{body:item.message||"You have an account update.",icon:"/icons/bhadex-app-icon.svg",tag:"bhadex-"+item.id});}catch{}});
+      }
+      try{localStorage.setItem(key,JSON.stringify(current.slice(0,100)));}catch{}
+    }
     badge.textContent = unread > 99 ? "99+" : String(unread);
     badge.classList.toggle("hidden", unread === 0);
     list.replaceChildren();
@@ -1145,6 +1175,7 @@ async function loadAccount() {
 
     await loadOrders();
     await loadNotifications();
+    if(!window.bhadexNotificationPolling){window.bhadexNotificationPolling=window.setInterval(loadNotifications,60000);}
     await Promise.all([loadDashboardSummary(),loadDeliveryEstimates(),loadSubscriptionExpiry(),loadNotificationPreferences(),loadPriceAlertProducts(),loadPriceAlerts()]);
     await loadCustomerReviewOptions();
     await loadRewards();

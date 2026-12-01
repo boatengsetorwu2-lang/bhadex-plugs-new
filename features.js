@@ -652,13 +652,15 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
 
   router.get("/admin/customers", requireAdmin, async (req, res) => {
     try {
+      const search=clean(req.query.q,120);
       const result = await pool.query(`
         SELECT c.id, c.name, c.email, c.email_verified, c.created_at,
                COUNT(o.id)::int AS order_count,
                COALESCE(SUM(o.amount) FILTER (WHERE o.status='PAID'),0) AS total_paid
         FROM customers c LEFT JOIN orders o ON LOWER(o.customer_email)=LOWER(c.email)
+        WHERE ($1='' OR c.name ILIKE '%'||$1||'%' OR c.email ILIKE '%'||$1||'%')
         GROUP BY c.id ORDER BY c.created_at DESC LIMIT 500
-      `);
+      `,[search]);
       res.json({ customers: result.rows });
     } catch (error) {
       console.error("Customer management error:", error.message);

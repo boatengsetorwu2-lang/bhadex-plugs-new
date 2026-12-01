@@ -1,0 +1,18 @@
+{
+  "name": "BHADEX PLUGS Admin",
+  "short_name": "BHADEX Admin",
+  "description": "BHADEX PLUGS administration dashboard",
+  "start_url": "/admin.html?source=admin-pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "icons": [
+    {
+      "src": "/icons/bhadex-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

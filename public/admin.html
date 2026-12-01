@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080808">
+  <link rel="manifest" href="/admin.webmanifest?v=admin-app-20261203">
+  <link rel="icon" type="image/svg+xml" href="/icons/bhadex-app-icon.svg">
   <title>BHADEX PLUGS | Admin Dashboard</title>
 
   <style>
@@ -538,6 +540,7 @@
 </head>
 
 <body>
+  <button id="adminInstallBtn" type="button" class="secondary" style="position:fixed;right:14px;bottom:14px;z-index:9999;box-shadow:0 8px 28px #0008">Install Admin App</button>
   <div class="container">
 
     <section id="loginSection" class="login-box panel">
@@ -2273,6 +2276,36 @@
         showLogin();
       }
     );
+  </script>
+<script>
+    (() => {
+      const installButton = document.getElementById("adminInstallBtn");
+      if (!installButton) return;
+      let installPrompt = null;
+      const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (standalone) installButton.hidden = true;
+      window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        installPrompt = event;
+        installButton.hidden = false;
+      });
+      installButton.addEventListener("click", async () => {
+        if (!installPrompt) {
+          alert("If Chrome does not show an install prompt, open the Chrome menu (⋮) and choose Install app or Add to Home screen. Make sure this page is open in Chrome, not an in-app browser.");
+          return;
+        }
+        installPrompt.prompt();
+        await installPrompt.userChoice;
+        installPrompt = null;
+      });
+      window.addEventListener("appinstalled", () => {
+        installButton.hidden = true;
+        installPrompt = null;
+      });
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {}));
+      }
+    })();
   </script>
 </body>
 </html>

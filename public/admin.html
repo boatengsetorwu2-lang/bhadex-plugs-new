@@ -719,6 +719,9 @@
       <section class="panel">
         <h2>Customer Support Tickets</h2>
         <p class="muted">Review customer requests, set priority and status, and send replies visible in the customer's account.</p>
+        <div style="display:flex;justify-content:flex-end;margin:10px 0;">
+          <button type="button" class="secondary" id="refreshAdminSupport">Refresh Tickets</button>
+        </div>
         <p id="adminSupportMessage" class="message" aria-live="polite">Support tickets will load after login.</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0;">
           <input id="adminSupportSearch" type="search" placeholder="Search ticket, customer or reference...">
@@ -1622,15 +1625,21 @@
     }
     async function loadAdminSupport() {
       const message = document.getElementById("adminSupportMessage");
+      const refreshButton=document.getElementById("refreshAdminSupport");
+      if(refreshButton){refreshButton.disabled=true;refreshButton.textContent="Refreshing…";}
+      message.textContent="Refreshing support tickets…";
       try {
         const data = await request("/api/features/admin/support");
         adminSupportTickets = Array.isArray(data.tickets) ? data.tickets : [];
-        message.textContent = adminSupportTickets.length + " support ticket(s) loaded.";
+        message.textContent = adminSupportTickets.length + " support ticket(s) loaded · Updated " + new Date().toLocaleTimeString() + ".";
         renderAdminSupport();
       } catch (error) {
         message.textContent = "Unable to load support tickets: " + error.message;
+      } finally {
+        if(refreshButton){refreshButton.disabled=false;refreshButton.textContent="Refresh Tickets";}
       }
     }
+    document.getElementById("refreshAdminSupport")?.addEventListener("click",loadAdminSupport);
     document.getElementById("adminSupportSearch")?.addEventListener("input", renderAdminSupport);
     document.getElementById("adminSupportCategoryFilter")?.addEventListener("change", renderAdminSupport);
     document.getElementById("adminSupportStatusFilter")?.addEventListener("change", renderAdminSupport);

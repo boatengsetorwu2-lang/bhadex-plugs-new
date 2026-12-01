@@ -1390,7 +1390,8 @@ function renderProducts() {
     ? searchInput.value.toLowerCase().trim()
     : "";
 
-  const filteredProducts = products.filter(product => {
+  const uniqueProducts = [...new Map(products.map(product => [String(product.name || "").trim().toLowerCase(), product])).values()];
+  const filteredProducts = uniqueProducts.filter(product => {
     const matchesCategory =
       activeCategory === "All" || product.category === activeCategory;
 
@@ -1584,7 +1585,10 @@ async function loadManagedProductCatalogue(){
       description:String(p.description||""),
       benefits:Array.isArray(p.benefits)?p.benefits.map(String):[]
     })).filter(p=>p.name&&p.prices.length&&p.prices.every(v=>Number.isFinite(v)&&v>0));
-    products.splice(0,products.length,...managed);managed.forEach(p=>{productAvailability[p.name]=p.availability!=="UNAVAILABLE";});
+    // Keep one canonical card per product name even if the API ever returns duplicates.
+    const uniqueManaged = [...new Map(managed.map(p => [p.name.trim().toLowerCase(), p])).values()];
+    products.splice(0,products.length,...uniqueManaged);
+    uniqueManaged.forEach(p=>{productAvailability[p.name]=p.availability!=="UNAVAILABLE";});
   }catch(error){console.warn("Managed catalogue unavailable; using built-in catalogue:",error.message);}
 }
 

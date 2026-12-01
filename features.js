@@ -902,8 +902,12 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       const priceDropped=pricesProvided&&newPrices.some((v,i)=>oldPrices[i]!==undefined&&Number(v)<Number(oldPrices[i]));
       if(priceDropped){
         const subscribers=await pool.query("SELECT email FROM product_price_alerts WHERE product_name=$1",[result.rows[0].name]);
-        for(const subscriber of subscribers.rows){try{await sendPriceDropNotice(subscriber.email,result.rows[0].name);}catch(mailError){console.error("Price drop email error:",mailError.response?.data||mailError.message);}}
-        if(subscribers.rows.length)await pool.query("DELETE FROM product_price_alerts WHERE product_name=$1",[result.rows[0].name]);
+        for(const subscriber of subscribers.rows){
+          try{
+            await sendPriceDropNotice(subscriber.email,result.rows[0].name);
+            await pool.query("DELETE FROM product_price_alerts WHERE product_name=$1 AND email=$2",[result.rows[0].name,subscriber.email]);
+          }catch(mailError){console.error("Price drop email error:",mailError.response?.data||mailError.message);}
+        }
       }
       if (availability === "AVAILABLE") {
         const subscribers = await pool.query("SELECT email FROM product_stock_subscribers WHERE product_name=$1", [result.rows[0].name]);

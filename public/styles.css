@@ -1546,3 +1546,17 @@ footer { border-color:rgba(255,255,255,.12) !important; }
   body .marketplace #productGrid.product-grid { gap:7px !important; }
   body .marketplace #productGrid.product-grid > .product-card { padding:7px !important; }
 }
+
+
+/* BHADEX PLUGS INSTALL APP CONTROL */
+.install-app-btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:40px; padding:9px 15px; border:1px solid rgba(255,82,101,.65);
+  border-radius:12px; background:linear-gradient(135deg,#ff5265,#c90025);
+  color:#fff; font:800 12px/1.2 inherit; cursor:pointer;
+  box-shadow:0 5px 18px rgba(255,38,61,.2);
+}
+.install-app-btn[hidden] { display:none !important; }
+@media(max-width:560px) {
+ .install-app-btn { min-height:36px; padding:8px 12px; font-size:11px; }
+}

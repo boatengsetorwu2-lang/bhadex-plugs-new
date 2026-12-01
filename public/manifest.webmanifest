@@ -8,6 +8,6 @@
   "background_color": "#080808",
   "theme_color": "#080808",
   "icons": [
-    {"src": "/icons/bhadex-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+    {"src": "/icons/bhadex-icon.svg?v=brand-b-20261201", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
   ]
 }

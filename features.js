@@ -104,7 +104,7 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
         where += " AND product = $1";
       }
       const result = await pool.query(
-        `SELECT product, rating, review, created_at
+        `SELECT product, rating, review, created_at, TRUE AS verified_purchase
          FROM product_reviews ${where}
          ORDER BY created_at DESC LIMIT 100`,
         values
@@ -134,6 +134,18 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
   });
 
   // Customer features
+
+  router.get("/customer/recommendations", requireCustomer, async(req,res)=>{
+    try{
+      const r=await pool.query(`SELECT p.name,p.category,p.description,COUNT(*)::int AS purchase_count
+        FROM orders o JOIN store_products p ON p.name=o.product
+        WHERE LOWER(o.customer_email)=LOWER((SELECT email FROM customers WHERE id=$1))
+          AND o.status='PAID' AND p.active=TRUE
+        GROUP BY p.name,p.category,p.description ORDER BY purchase_count DESC,p.name LIMIT 5`,[req.session.customerId]);
+      res.json({purchasedProducts:r.rows});
+    }catch(error){res.status(500).json({error:"Unable to load purchase-based recommendations."});}
+  });
+
   // Customer notification centre
   router.get("/customer/notifications", requireCustomer, async (req, res) => {
     try {

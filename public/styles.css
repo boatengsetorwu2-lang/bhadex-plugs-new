@@ -1621,3 +1621,32 @@ html[data-theme="light"] .product-card p,html[data-theme="light"] .status-muted{
 .clear-all-filters:hover{background:#e50914;color:#fff}
 .active-store-filters{margin:9px 0 0;color:#aaa;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:420px){.availability-filter-controls{align-items:stretch}.availability-filter-controls label,.availability-filter-controls select{width:100%}.clear-all-filters{width:100%}}
+
+
+/* BHADEX LIQUID-GLASS BRAND MARK */
+.brand-mark {
+  display:inline-grid !important;
+  place-items:center;
+  width:48px !important;
+  height:48px !important;
+  padding:0 !important;
+  overflow:hidden;
+  border-radius:14px !important;
+  background:#050507 !important;
+  border:1px solid rgba(255,255,255,.28);
+  box-shadow:0 0 24px rgba(255,38,61,.24),inset 0 1px 0 rgba(255,255,255,.2);
+}
+.brand-mark img { width:100%;height:100%;object-fit:cover;display:block; }
+.brand-hero-logo {
+  display:block;
+  width:min(100%,420px);
+  height:auto;
+  margin:0 auto;
+  border-radius:26px;
+  border:1px solid rgba(255,255,255,.2);
+  box-shadow:0 28px 90px rgba(0,0,0,.55),0 0 65px rgba(255,38,61,.2);
+}
+@media(max-width:750px) {
+  .brand-mark { width:40px !important;height:40px !important;border-radius:12px !important; }
+  .brand-hero-logo { width:min(100%,340px);border-radius:20px; }
+}

@@ -1655,3 +1655,83 @@ html[data-theme="light"] .product-card p,html[data-theme="light"] .status-muted{
 .brand-mark{background:#fff!important;border:1px solid rgba(0,0,0,.12)!important;box-shadow:0 3px 14px rgba(0,0,0,.2)!important;border-radius:10px!important;overflow:hidden!important}
 .brand-mark img{object-fit:contain!important}
 .brand-hero-logo{background:#fff;border-radius:18px;padding:12px;}
+
+
+/* BHADEX PLUGS — COMPACT, CENTRED SITE-WIDE LAYOUT */
+:root{--radius:15px}
+body{line-height:1.5}
+.topbar{min-height:66px!important;padding:9px max(3%,calc((100% - 1280px)/2))!important;gap:12px!important}
+.brand{gap:9px!important;font-size:15px!important;letter-spacing:.7px!important}
+.brand small{font-size:7px!important;letter-spacing:1.5px!important}
+.topbar nav{gap:6px!important;font-size:12px!important}
+.topbar nav a{min-height:35px!important;padding:7px 10px!important;border-radius:8px!important}
+.topbar nav a.nav-cta{padding-inline:12px!important}
+.hero{width:min(100%,1280px);min-height:500px!important;margin:0 auto!important;padding:65px 34px!important;gap:32px!important}
+.hero h1{font-size:clamp(38px,5.4vw,68px)!important}
+.hero .lead{font-size:15px!important;margin:18px 0!important}
+.glass-card{height:340px!important;width:min(100%,320px)!important}
+.crystal{font-size:145px!important}
+.section{max-width:1280px;margin:0 auto;padding:64px 34px!important}
+.section-head{margin-bottom:28px!important;gap:20px!important}
+.section h2,.bottom-cta h2{font-size:clamp(26px,3.5vw,40px)!important}
+.feature-grid,.steps-grid{gap:13px!important}
+.feature,.step-card{padding:20px!important}
+.category-card{min-height:175px!important;padding:18px!important;border-radius:16px!important}
+.bottom-cta{max-width:1212px;margin:18px auto 55px!important;padding:42px 24px!important;border-radius:20px!important}
+.newsletter-section{max-width:1212px;margin:24px auto!important;padding:28px!important;border-radius:18px!important}
+.marketplace{width:min(100%,1280px);margin:0 auto!important;padding:38px 30px 60px!important}
+.market-hero{max-width:680px!important;margin-bottom:27px!important}
+.market-hero h1{font-size:clamp(30px,4.5vw,52px)!important}
+.market-hero>p:last-child{margin-top:11px!important}
+.store-controls{margin-bottom:22px!important}
+#search{padding:12px 15px!important;border-radius:10px!important}
+.category-list{gap:7px!important;margin-top:12px!important}
+.category{padding:7px 12px!important;font-size:12px!important}
+.product-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px!important}
+.product-card{min-height:360px!important;padding:17px!important;gap:9px!important;border-radius:16px!important}
+.product-logo{width:46px!important;height:46px!important;padding:8px!important;border-radius:12px!important}
+.product-name{font-size:18px!important}
+.product-description{min-height:0!important;font-size:12px!important;line-height:1.5!important}
+.product-benefits{margin-top:6px!important}
+.compare-section,.recommendations-section,.checkout-note{margin:20px 0!important;padding:20px!important;border-radius:16px!important}
+footer{padding:20px max(3%,calc((100% - 1280px)/2))!important}
+@media(max-width:1050px){
+ .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .topbar{align-items:flex-start!important}
+}
+@media(max-width:750px){
+ .topbar{padding:8px 12px!important;gap:8px!important}
+ .topbar nav{width:100%;justify-content:flex-start!important;flex-wrap:nowrap!important;overflow-x:auto!important;overscroll-behavior-x:contain;padding:2px 0 5px;scrollbar-width:thin}
+ .topbar nav a{flex:0 0 auto!important;min-height:33px!important;padding:6px 9px!important;font-size:11px!important}
+ .brand{font-size:14px!important}
+ .brand-mark{width:36px!important;height:36px!important}
+ .hero{min-height:0!important;padding:42px 18px 38px!important;gap:24px!important}
+ .hero h1{font-size:clamp(34px,8vw,52px)!important;letter-spacing:-2px!important}
+ .hero .lead{font-size:14px!important}
+ .glass-card{height:260px!important;max-width:280px!important}
+ .crystal{font-size:115px!important}
+ .section{padding:42px 18px!important}
+ .section-head{display:block!important;margin-bottom:22px!important}
+ .section-head>p{margin-top:10px}
+ .feature-grid,.steps-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ .feature,.step-card{padding:15px!important}
+ .marketplace{padding:27px 14px 42px!important}
+ .market-hero{margin-bottom:20px!important}
+ .market-hero h1{font-size:clamp(27px,7vw,40px)!important}
+ .store-controls{margin-bottom:17px!important}
+ .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ .product-card{min-height:0!important;padding:10px!important;gap:7px!important}
+ .product-logo{width:36px!important;height:36px!important;margin:2px 0!important}
+ .product-name{font-size:14px!important;line-height:1.25!important}
+ .product-description{font-size:10px!important;line-height:1.4!important}
+ .bottom-cta{margin:14px 12px 35px!important;padding:30px 16px!important}
+ .newsletter-section{margin:18px 12px!important;padding:20px 15px!important}
+ .compare-section,.recommendations-section,.checkout-note{padding:15px!important;margin:14px 0!important}
+}
+@media(max-width:380px){
+ .feature-grid,.steps-grid{grid-template-columns:1fr!important}
+ .topbar nav a{font-size:10px!important;padding:5px 8px!important}
+ .marketplace{padding-inline:10px!important}
+ .product-grid{gap:7px!important}
+ .product-card{padding:8px!important}
+}

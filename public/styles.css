@@ -1841,3 +1841,38 @@ footer{width:100%;padding:20px max(16px,calc((100% - 1160px)/2))!important;borde
 .topbar nav a[href="promotions.html"],
 .topbar nav a[href="help.html"],
 .topbar nav a[href="status.html"]{display:none!important}
+
+
+/* Compact marketplace product cards */
+.marketplace .product-card{
+  padding:14px!important;
+  border-radius:13px!important;
+  gap:7px!important;
+}
+.marketplace .product-card .product-description,
+.marketplace .product-card .product-rating,
+.marketplace .product-card .wishlist-btn,
+.marketplace .product-card .product-benefits,
+.marketplace .product-card .product-note{display:none!important}
+.marketplace .product-card .product-logo{
+  width:42px!important;height:42px!important;min-width:42px!important;
+  margin:5px auto 3px!important;border-radius:11px!important;
+}
+.marketplace .product-card .product-logo img{width:27px!important;height:27px!important}
+.marketplace .product-card .product-name{font-size:14px!important;margin:2px 0!important}
+.marketplace .product-card .product-card-top{margin-bottom:2px!important}
+.marketplace .product-card .inventory-status{font-size:9px!important;padding:3px 7px!important;margin-top:3px!important}
+.marketplace .product-card .product-purchase{margin-top:5px!important;gap:5px!important}
+.marketplace .product-card .product-purchase label{font-size:10px!important;margin-bottom:2px!important}
+.marketplace .product-card .package-select{padding:8px!important;font-size:11px!important;border-radius:7px!important}
+.marketplace .product-card .selected-package-price{font-size:11px!important;margin:2px 0!important}
+.marketplace .product-card .buy-btn,
+.marketplace .product-card .details-btn{padding:8px 10px!important;font-size:11px!important;min-height:34px!important}
+@media(max-width:520px){
+ .marketplace .product-card{padding:10px 8px!important;gap:5px!important}
+ .marketplace .product-card .product-logo{width:36px!important;height:36px!important;min-width:36px!important}
+ .marketplace .product-card .product-logo img{width:23px!important;height:23px!important}
+ .marketplace .product-card .product-name{font-size:12px!important}
+ .marketplace .product-card .package-select{padding:7px 5px!important;font-size:10px!important}
+ .marketplace .product-card .buy-btn,.marketplace .product-card .details-btn{font-size:10px!important;padding:7px 6px!important}
+}

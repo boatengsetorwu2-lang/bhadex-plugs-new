@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808"><title>Service Status | BHADEX PLUGS</title>
+<link rel="stylesheet" href="styles.css?v=status-page-20261201">
+<link rel="icon" type="image/svg+xml" href="/icons/bhadex-icon.svg">
+<style>
+.status-wrap{width:min(850px,92%);margin:65px auto}.status-hero,.status-card{background:#121212;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:26px;margin:18px 0}.status-hero h1{font-size:clamp(28px,5vw,42px);margin:8px 0}.status-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;border-bottom:1px solid #292929}.status-row:last-child{border:0}.status-pill{padding:7px 12px;border-radius:30px;background:#173b27;color:#8df0ac;font-size:12px;font-weight:800}.status-pill.down{background:#451a20;color:#ff9aa5}.status-muted{color:#aaa;font-size:13px}.status-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.status-actions a,.status-actions button{border:1px solid #444;background:#202020;color:#fff;border-radius:10px;padding:11px 15px;text-decoration:none}
+</style></head>
+<body>
+<header class="topbar"><a class="brand" href="index.html"><span class="brand-mark">B</span><span>BHADEX <span class="red">PLUGS</span><small>DIGITAL ACCESS, ELEVATED</small></span></a><nav><a href="index.html">Home</a><a href="marketplace.html">Marketplace</a><a class="active" href="status.html">Service Status</a></nav></header>
+<main class="status-wrap">
+<section class="status-hero"><p class="red">BHADEX PLUGS SYSTEM HEALTH</p><h1>Service status</h1><p class="status-muted">A live check of the website application and its database connection.</p><div class="status-actions"><button id="refreshStatus" type="button">Refresh status</button><a href="help.html">Get support</a></div></section>
+<section class="status-card"><div class="status-row"><strong>Website application</strong><span id="appStatus" class="status-pill">Checking…</span></div><div class="status-row"><strong>Database connection</strong><span id="dbStatus" class="status-pill">Checking…</span></div><p class="status-muted" id="checkedAt" style="margin-top:14px">Checking service…</p></section>
+<p class="status-muted">This page checks availability, not payment-provider, email-provider, or third-party subscription services.</p>
+</main>
+<script>
+async function checkStatus(){const app=document.getElementById("appStatus"),db=document.getElementById("dbStatus"),time=document.getElementById("checkedAt");app.textContent="Checking…";db.textContent="Checking…";try{const r=await fetch("/api/features/status",{cache:"no-store"});const d=await r.json();app.textContent=d.application==="operational"?"Operational":"Degraded";db.textContent=d.database==="operational"?"Operational":"Unavailable";db.classList.toggle("down",d.database!=="operational");app.classList.toggle("down",d.application!=="operational");time.textContent="Last checked: "+new Date(d.checkedAt).toLocaleString();}catch(e){app.textContent="Unavailable";db.textContent="Unknown";app.classList.add("down");db.classList.add("down");time.textContent="Could not reach the status service. Try again shortly.";}}
+document.getElementById("refreshStatus").addEventListener("click",checkStatus);checkStatus();
+</script></body></html>

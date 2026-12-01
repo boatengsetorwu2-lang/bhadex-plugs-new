@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#080808">
 <title>Digital Subscriptions Marketplace | BHADEX PLUGS</title>
   <meta name="description" content="Browse digital subscriptions and services at BHADEX PLUGS. Compare available products, packages and options in our digital marketplace.">
-<link rel="preload" href="styles.css?v=duration-filter-20261201" as="style">
+<link rel="preload" href="styles.css?v=all-filters-20261201" as="style">
   <link rel="stylesheet" href="styles.css?v=install-redesign-20261201">
 <link rel="icon" type="image/svg+xml" href="/icons/bhadex-icon.svg?v=brand-b-20261201">
 <link rel="preconnect" href="https://cdn.simpleicons.org" crossorigin>
@@ -109,6 +109,17 @@
         </select>
       </label>
     </div>
+  <div class="availability-filter-controls">
+    <label for="availabilityFilter">Availability
+      <select id="availabilityFilter">
+        <option value="all">All products</option>
+        <option value="available">Available only</option>
+        <option value="unavailable">Out of stock only</option>
+      </select>
+    </label>
+    <button type="button" id="clearAllStoreFilters" class="clear-all-filters">Clear all filters</button>
+  </div>
+  <p id="activeStoreFilters" class="active-store-filters" aria-live="polite">No filters applied.</p>
   <div class="store-extra-controls">
       <label for="productSort">Sort products
         <select id="productSort">

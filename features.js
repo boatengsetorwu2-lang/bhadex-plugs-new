@@ -1403,22 +1403,55 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     } catch(error){res.status(500).json({error:"Unable to load delivery estimates."});}
   });
 
+  // Subscription expiry dates are estimated from the delivery date and the purchased duration.
+  // This is a customer-facing estimate, not confirmation that a third-party provider has extended access.
+  router.get("/customer/subscriptions", requireCustomer, async(req,res)=>{
+    try{
+      const result=await pool.query(`SELECT reference,product,package,fulfillment_status,created_at,delivered_at
+        FROM orders
+        WHERE LOWER(customer_email)=LOWER((SELECT email FROM customers WHERE id=$1))
+          AND status='PAID'
+        ORDER BY created_at DESC LIMIT 100`,[req.session.customerId]);
+      const addDuration=(date,pkg)=>{
+        const d=new Date(date);
+        if(pkg==="1 Month") d.setMonth(d.getMonth()+1);
+        else if(pkg==="3 Months") d.setMonth(d.getMonth()+3);
+        else if(pkg==="1 Year") d.setFullYear(d.getFullYear()+1);
+        else return null;
+        return d;
+      };
+      const now=Date.now();
+      const subscriptions=result.rows.map(order=>{
+        const start=order.delivered_at;
+        const expiry=start?addDuration(start,order.package):null;
+        const remaining=expiry?Math.ceil((expiry.getTime()-now)/86400000):null;
+        return {...order,started_at:start,estimated_expiry:expiry?expiry.toISOString():null,
+          days_remaining:remaining,
+          expiry_status:!start?"AWAITING_DELIVERY":!expiry?"DURATION_UNAVAILABLE":remaining<0?"EXPIRED":remaining<=7?"EXPIRING_SOON":"ACTIVE"};
+      });
+      res.json({subscriptions,disclaimer:"Expiry dates are estimates based on the delivery date and package duration. Confirm access dates with the subscription provider."});
+    }catch(error){
+      console.error("Customer subscription expiry error:",error.message);
+      res.status(500).json({error:"Unable to load subscription dates."});
+    }
+  });
+
   // Notification preferences only control optional messages; essential order/security updates remain enabled.
   router.get("/customer/notification-preferences", requireCustomer, async(req,res)=>{
     try{
       const r=await pool.query(`INSERT INTO customer_notification_preferences(customer_id)
         VALUES($1) ON CONFLICT(customer_id) DO UPDATE SET customer_id=EXCLUDED.customer_id
-        RETURNING product_updates,marketing_emails`,[req.session.customerId]);
+        RETURNING product_updates,marketing_emails,renewal_reminders`,[req.session.customerId]);
       res.json({preferences:r.rows[0],essentialUpdates:true});
     }catch(error){res.status(500).json({error:"Unable to load notification preferences."});}
   });
   router.patch("/customer/notification-preferences", requireCustomer, async(req,res)=>{
     try{
-      const productUpdates=req.body?.product_updates===true,marketingEmails=req.body?.marketing_emails===true;
-      const r=await pool.query(`INSERT INTO customer_notification_preferences(customer_id,product_updates,marketing_emails)
-        VALUES($1,$2,$3) ON CONFLICT(customer_id) DO UPDATE SET product_updates=EXCLUDED.product_updates,
-        marketing_emails=EXCLUDED.marketing_emails,updated_at=NOW()
-        RETURNING product_updates,marketing_emails`,[req.session.customerId,productUpdates,marketingEmails]);
+      const productUpdates=req.body?.product_updates===true,marketingEmails=req.body?.marketing_emails===true,renewalReminders=req.body?.renewal_reminders!==false;
+      const r=await pool.query(`INSERT INTO customer_notification_preferences(customer_id,product_updates,marketing_emails,renewal_reminders)
+        VALUES($1,$2,$3,$4) ON CONFLICT(customer_id) DO UPDATE SET product_updates=EXCLUDED.product_updates,
+        marketing_emails=EXCLUDED.marketing_emails,renewal_reminders=EXCLUDED.renewal_reminders,updated_at=NOW()
+        RETURNING product_updates,marketing_emails,renewal_reminders`,[req.session.customerId,productUpdates,marketingEmails,renewalReminders]);
       res.json({success:true,preferences:r.rows[0],essentialUpdates:true});
     }catch(error){res.status(500).json({error:"Unable to save notification preferences."});}
   });

@@ -1836,3 +1836,8 @@ footer{width:100%;padding:20px max(16px,calc((100% - 1160px)/2))!important;borde
  footer{padding:18px 14px!important}
 }
 @media(max-width:360px){.product-grid{gap:6px!important}.product-card{padding:8px!important}.product-name{font-size:12px!important}}
+
+/* Keep primary navigation focused; secondary pages remain available in the footer and help links. */
+.topbar nav a[href="promotions.html"],
+.topbar nav a[href="help.html"],
+.topbar nav a[href="status.html"]{display:none!important}

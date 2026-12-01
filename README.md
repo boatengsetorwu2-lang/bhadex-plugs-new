@@ -35,3 +35,15 @@ Digital subscription marketplace built with Node.js, Express, PostgreSQL and Pay
 
 ## Existing features retained
 Customer registration and email verification, login, password reset/change, account dashboard, Paystack payment verification and webhook, order confirmation email, order tracking, and admin order fulfilment controls.
+
+
+## Recent marketplace improvements
+
+- Customer dashboard summary, delivery estimate guidance, optional notification preferences and self-service price-drop alerts.
+- Purchase-history recommendations and verified-purchase labels for approved reviews.
+- Admin analytics trend chart, customer search, order kanban, product price/visibility management, campaign publishing and database health checks.
+- Public promotions page and installable PWA support.
+- The service worker caches only public storefront pages and static assets; it bypasses API responses and private account, payment, login and admin pages.
+- Price changes made through the product management centre are used by server-side payment validation. Paystack checkout remains in the existing configured mode; keep testing in sandbox until an authorized adult reviews any future launch.
+- Database health checks do not verify provider backups. Confirm backup configuration with the database host.
+- Staff roles are not enabled: the current admin authentication is a single owner credential. Do not share it. Separate staff identities and server-enforced permission checks are required before staff accounts can be added.

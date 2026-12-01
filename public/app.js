@@ -93,11 +93,47 @@ let productReviews = [];
 
 const RECENT_STORAGE_KEY = "bhadexRecentlyViewed";
 const MAX_RECENT_PRODUCTS = 6;
+const SEARCH_HISTORY_KEY = "bhadexSearchHistory";
+const MAX_SEARCH_HISTORY = 6;
+let productSortMode = "recommended";
+function getSearchHistory(){
+  try{
+    const value=JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY)||"[]");
+    return Array.isArray(value)?value.filter(item=>typeof item==="string").slice(0,MAX_SEARCH_HISTORY):[];
+  }catch{return [];}
+}
+function saveSearchHistory(term){
+  const query=String(term||"").trim().slice(0,80);
+  if(query.length<2)return;
+  const next=[query,...getSearchHistory().filter(item=>item.toLowerCase()!==query.toLowerCase())].slice(0,MAX_SEARCH_HISTORY);
+  try{localStorage.setItem(SEARCH_HISTORY_KEY,JSON.stringify(next));}catch{}
+  renderSearchHistory();
+}
+function renderSearchHistory(){
+  const panel=document.getElementById("searchHistoryPanel");
+  const items=document.getElementById("searchHistoryItems");
+  if(!panel||!items)return;
+  const history=getSearchHistory();panel.hidden=!history.length;items.replaceChildren();
+  history.forEach(query=>{
+    const button=document.createElement("button");button.type="button";button.textContent=query;
+    button.addEventListener("click",()=>{if(searchInput)searchInput.value=query;renderProducts();});
+    items.appendChild(button);
+  });
+}
+
 
 // PREMIUM DARK THEME STYLING
 const premiumStyles = document.createElement("style");
 
 premiumStyles.textContent = `
+  .store-extra-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .store-extra-controls label{display:flex;align-items:center;gap:8px;color:#ddd;font-size:13px}
+  .store-extra-controls select{background:#151515;color:#fff;border:1px solid #555;border-radius:8px;padding:10px;max-width:100%}
+  .search-history-panel{margin-top:12px;padding:12px;background:#111;border:1px solid #292929;border-radius:10px}
+  .search-history-panel>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#ddd;font-size:13px}
+  .search-history-panel button{background:transparent;color:#ff7379;border:0;cursor:pointer}
+  .search-history-items{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .search-history-items button{padding:7px 10px;border:1px solid #444;border-radius:18px;color:#eee;background:#1b1b1b}
   .product-logo {
     width: 64px;
     height: 64px;
@@ -1391,20 +1427,20 @@ function renderProducts() {
     : "";
 
   const uniqueProducts = [...new Map(products.map(product => [String(product.name || "").trim().toLowerCase(), product])).values()];
-  const filteredProducts = uniqueProducts.filter(product => {
-    const matchesCategory =
-      activeCategory === "All" || product.category === activeCategory;
-
-    const searchableText = [
-      product.name,
-      product.category,
-      product.description,
-      ...product.benefits
-    ].join(" ").toLowerCase();
-
+  let filteredProducts = uniqueProducts.filter(product => {
+    const matchesCategory = activeCategory === "All" || product.category === activeCategory;
+    const searchableText = [product.name,product.category,product.description,...product.benefits].join(" ").toLowerCase();
     return matchesCategory && searchableText.includes(searchTerm);
   });
-
+  const minPrice=product=>Math.min(...(product.prices||[]).map(Number).filter(Number.isFinite));
+  const rating=product=>{const matches=productReviews.filter(item=>item.product===product.name);return matches.length?matches.reduce((sum,item)=>sum+Number(item.rating||0),0)/matches.length:0;};
+  if(productSortMode==="price-low")filteredProducts.sort((a,b)=>minPrice(a)-minPrice(b));
+  else if(productSortMode==="price-high")filteredProducts.sort((a,b)=>minPrice(b)-minPrice(a));
+  else if(productSortMode==="name-az")filteredProducts.sort((a,b)=>a.name.localeCompare(b.name));
+  else if(productSortMode==="top-rated")filteredProducts.sort((a,b)=>rating(b)-rating(a)||b.name.localeCompare(a.name));
+  else if(productSortMode==="available")filteredProducts.sort((a,b)=>Number(productAvailability[b.name]!==false)-Number(productAvailability[a.name]!==false));
+  const count=document.getElementById("productResultCount");
+  if(count)count.textContent="Showing "+filteredProducts.length+" of "+uniqueProducts.length+" products";
   if (filteredProducts.length === 0) {
     productGrid.innerHTML = `
       <div class="empty-state">
@@ -1537,7 +1573,16 @@ function renderProducts() {
 // SEARCH
 if (searchInput) {
   searchInput.addEventListener("input", renderProducts);
+  searchInput.addEventListener("keydown",event=>{if(event.key==="Enter")saveSearchHistory(searchInput.value);});
+  searchInput.addEventListener("change",()=>saveSearchHistory(searchInput.value));
 }
+const productSort=document.getElementById("productSort");
+if(productSort)productSort.addEventListener("change",()=>{productSortMode=productSort.value;renderProducts();});
+document.getElementById("clearSearchHistory")?.addEventListener("click",()=>{
+  try{localStorage.removeItem(SEARCH_HISTORY_KEY);}catch{}
+  renderSearchHistory();
+});
+
 
 // CATEGORY FILTER
 document.querySelectorAll(".category").forEach(button => {
@@ -1597,6 +1642,7 @@ async function loadManagedProductCatalogue(){
 (async()=>{
   await loadManagedProductCatalogue();
   renderProducts();
+  renderSearchHistory();
   renderRecentlyViewed();
   initializeSubscriptionCompare();
   await initializePersonalizedRecommendations();

@@ -1502,6 +1502,7 @@ function renderProducts() {
         <div class="product-purchase">
           <label for="${selectId}">Choose duration</label>
           <select id="${selectId}" class="package-select">${packageOptions}</select>
+          <p class="selected-package-price" data-selected-price="${selectId}" aria-live="polite">Selected price: GH₵${Number(product.prices[0] || 0).toFixed(2)}</p>
 
           <button class="buy-btn" type="button" data-product="${escapeHTML(product.name)}" data-select="${selectId}" ${isAvailable ? "" : "disabled"}>
             ${isAvailable ? "Continue to Checkout" : "Out of Stock"}
@@ -1514,6 +1515,16 @@ function renderProducts() {
       </div>
     `;
   }).join("");
+
+  productGrid.querySelectorAll(".package-select").forEach(select => {
+    select.addEventListener("change", () => {
+      const priceLabel = productGrid.querySelector('[data-selected-price="' + select.id + '"]');
+      const selectedPrice = Number(select.selectedOptions[0]?.dataset.ghs);
+      if (priceLabel && Number.isFinite(selectedPrice)) {
+        priceLabel.textContent = "Selected price: GH₵" + selectedPrice.toFixed(2);
+      }
+    });
+  });
 
   productGrid.querySelectorAll(".buy-btn").forEach(button => {
     button.addEventListener("click", () => {

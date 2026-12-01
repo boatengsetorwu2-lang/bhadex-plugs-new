@@ -1,6 +1,7 @@
 {
   "name": "BHADEX PLUGS Admin",
   "short_name": "BHADEX Admin",
+  "id": "/admin.html",
   "description": "BHADEX PLUGS administration dashboard",
   "start_url": "/admin.html?source=admin-pwa",
   "scope": "/",
@@ -13,16 +14,10 @@
   "theme_color": "#080808",
   "icons": [
     {
-      "src": "/icons/bhadex-app-icon.svg?v=admin-install-20261204",
-      "sizes": "192x192",
+      "src": "/icons/bhadex-app-icon.svg?v=admin-install-20261205",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
-    },
-    {
-      "src": "/icons/bhadex-app-icon.svg?v=admin-install-20261204",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
     }
   ]
 }

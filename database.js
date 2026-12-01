@@ -381,6 +381,40 @@ async function initializeDatabase() {
       ON product_questions(status,created_at DESC);
   `);
 
+
+  // Customer choice, product alerts and campaign content.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS customer_notification_preferences (
+      customer_id BIGINT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+      product_updates BOOLEAN NOT NULL DEFAULT FALSE,
+      marketing_emails BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS product_price_alerts (
+      id BIGSERIAL PRIMARY KEY,
+      customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      product_name VARCHAR(100) NOT NULL,
+      email VARCHAR(255) NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(customer_id, product_name)
+    );
+    CREATE INDEX IF NOT EXISTS product_price_alerts_product_idx ON product_price_alerts(product_name);
+    CREATE TABLE IF NOT EXISTS store_campaigns (
+      id BIGSERIAL PRIMARY KEY,
+      slug VARCHAR(100) UNIQUE NOT NULL,
+      title VARCHAR(140) NOT NULL,
+      summary VARCHAR(500) NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      cta_label VARCHAR(60) NOT NULL DEFAULT 'Explore Marketplace',
+      cta_url VARCHAR(300) NOT NULL DEFAULT '/marketplace.html',
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      starts_at TIMESTAMPTZ,
+      ends_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
   console.log("BHADEX PLUGS database initialized.");
 }
 

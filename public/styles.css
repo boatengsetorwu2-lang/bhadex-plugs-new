@@ -1432,3 +1432,49 @@ footer { border-color:rgba(255,255,255,.12) !important; }
   .compare-message,.compare-disclaimer { font-size:11px; }
   .product-grid { margin-top:20px; }
 }
+
+
+/* COMPACT PRODUCT CARDS FOR SMALL SCREENS */
+@media (max-width:560px) {
+  #productGrid { grid-template-columns:minmax(0,1fr) !important; gap:13px !important; }
+  #productGrid .product-card {
+    min-height:0 !important;
+    padding:13px !important;
+    gap:7px !important;
+    border-radius:16px !important;
+  }
+  #productGrid .product-logo {
+    width:42px !important;
+    height:42px !important;
+    margin:5px 0 2px !important;
+    padding:7px !important;
+    border-radius:11px !important;
+  }
+  #productGrid .product-logo img { width:28px !important; height:28px !important; }
+  #productGrid .product-name { font-size:17px !important; line-height:1.25 !important; margin:2px 0 !important; }
+  #productGrid .product-description {
+    min-height:0 !important;
+    margin:0 !important;
+    font-size:12px !important;
+    line-height:1.45 !important;
+    display:-webkit-box !important;
+    -webkit-line-clamp:2 !important;
+    -webkit-box-orient:vertical !important;
+    overflow:hidden !important;
+  }
+  #productGrid .product-rating { margin:2px 0 5px !important; font-size:12px !important; }
+  #productGrid .details-btn,#productGrid .wishlist-btn {
+    min-height:39px !important;
+    padding:8px 10px !important;
+    margin:0 !important;
+    border-radius:11px !important;
+    font-size:12px !important;
+  }
+  #productGrid .product-benefits { display:none !important; }
+  #productGrid .product-purchase { gap:7px !important; padding-top:6px !important; }
+  #productGrid .product-purchase label { font-size:11px !important; margin:0 !important; }
+  #productGrid .package-select { min-height:43px !important; padding:9px 11px !important; font-size:13px !important; }
+  #productGrid .buy-btn { min-height:43px !important; padding:9px 12px !important; font-size:12px !important; }
+  #productGrid .product-note { display:none !important; }
+  #productGrid .inventory-status { padding:5px 9px !important; font-size:10px !important; }
+}

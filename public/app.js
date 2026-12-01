@@ -1657,3 +1657,7 @@ if(stockAlertForm)stockAlertForm.addEventListener("submit",async event=>{
   catch(e){document.getElementById("stockAlertMessage").textContent=e.message;}finally{button.disabled=false;}
 });
 
+
+
+// Installable public storefront; private pages and API responses are excluded by the worker.
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {}));

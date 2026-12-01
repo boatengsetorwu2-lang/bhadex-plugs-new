@@ -742,6 +742,23 @@ body {
     <h2>My Orders</h2>
     <p class="muted">Your purchase history and delivery progress.</p>
 
+    <div class="order-history-tools" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0;">
+      <input id="orderHistorySearch" type="search" maxlength="100" placeholder="Search product, package or reference" aria-label="Search your orders">
+      <select id="orderHistoryStatus" aria-label="Filter orders by delivery status">
+        <option value="">All delivery statuses</option>
+        <option value="PENDING">Pending</option>
+        <option value="PROCESSING">Processing</option>
+        <option value="DELIVERED">Delivered</option>
+        <option value="CANCELLED">Cancelled</option>
+      </select>
+      <select id="orderHistorySort" aria-label="Sort your orders">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="amount-high">Amount: high to low</option>
+        <option value="amount-low">Amount: low to high</option>
+      </select>
+    </div>
+    <p id="orderHistoryCount" class="muted" aria-live="polite"></p>
     <div id="ordersList">
       <p class="muted">Loading your orders...</p>
     </div>
@@ -1207,6 +1224,12 @@ function printOrderReceipt(order) {
   receiptWindow.document.close();
 }
 
+// CUSTOMER ORDER HISTORY SEARCH, FILTER AND SORT
+["orderHistorySearch","orderHistoryStatus","orderHistorySort"].forEach(id => {
+  const control = document.getElementById(id);
+  if (control) control.addEventListener(id === "orderHistorySearch" ? "input" : "change", displayOrders);
+});
+
 // LOAD CUSTOMER ORDERS
 async function loadOrders() {
   try {
@@ -1555,18 +1578,33 @@ function createOrderElement(order) {
 // DISPLAY ORDERS
 function displayOrders() {
   ordersList.replaceChildren();
-
-  if (customerOrders.length === 0) {
+  const query = (document.getElementById("orderHistorySearch")?.value || "").trim().toLowerCase();
+  const statusFilter = (document.getElementById("orderHistoryStatus")?.value || "").toUpperCase();
+  const sort = document.getElementById("orderHistorySort")?.value || "newest";
+  const filtered = customerOrders.filter(order => {
+    const delivery = String(order.fulfillment_status || order.delivery_status || "PENDING").toUpperCase();
+    const searchable = [order.product, order.package, order.reference, order.order_reference, order.status, delivery].join(" ").toLowerCase();
+    return (!statusFilter || delivery === statusFilter) && (!query || searchable.includes(query));
+  });
+  filtered.sort((a,b) => {
+    if (sort === "amount-high" || sort === "amount-low") {
+      const diff = Number(a.amount || 0) - Number(b.amount || 0);
+      return sort === "amount-high" ? -diff : diff;
+    }
+    const da = new Date(a.created_at || a.createdAt || 0).getTime() || 0;
+    const db = new Date(b.created_at || b.createdAt || 0).getTime() || 0;
+    return sort === "oldest" ? da - db : db - da;
+  });
+  const count = document.getElementById("orderHistoryCount");
+  if (count) count.textContent = "Showing " + filtered.length + " of " + customerOrders.length + " orders";
+  if (!customerOrders.length || !filtered.length) {
     const empty = document.createElement("p");
     empty.className = "muted";
-    empty.textContent = "You have no orders yet.";
+    empty.textContent = !customerOrders.length ? "You have no orders yet." : "No orders match your search or filter.";
     ordersList.appendChild(empty);
     return;
   }
-
-  customerOrders.forEach(order => {
-    ordersList.appendChild(createOrderElement(order));
-  });
+  filtered.forEach(order => ordersList.appendChild(createOrderElement(order)));
 }
 
 // TRACK CUSTOMER ORDER

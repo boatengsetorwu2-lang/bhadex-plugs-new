@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <meta name="description" content="Sign in or create your BHADEX PLUGS account.">
+  <link rel="manifest" href="/manifest.webmanifest?v=app-entry-20261203">
+  <link rel="icon" type="image/svg+xml" href="/icons/bhadex-app-icon.svg">
+  <title>Welcome | BHADEX PLUGS</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body{min-height:100%;margin:0}
+    body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 15%,rgba(255,38,61,.16),transparent 42%),#080808;color:#fff;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    .welcome{width:min(100%,390px);text-align:center;padding:30px 24px 26px;border:1px solid #282828;border-radius:25px;background:linear-gradient(155deg,rgba(27,27,27,.98),rgba(12,12,12,.98));box-shadow:0 24px 80px rgba(0,0,0,.45)}
+    .logo{width:88px;height:88px;object-fit:contain;margin:0 auto 20px;filter:drop-shadow(0 8px 24px rgba(255,38,61,.18))}
+    .eyebrow{margin:0 0 12px;color:#ff5367;font-size:11px;font-weight:800;letter-spacing:3px}
+    h1{font-size:30px;line-height:1.12;letter-spacing:-1px;margin:0 0 12px}
+    .intro{margin:0 auto 28px;max-width:285px;color:#aaa;font-size:14px;line-height:1.7}
+    .actions{display:grid;gap:12px}
+    .action{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:13px;text-decoration:none;font-size:14px;font-weight:800;transition:transform .18s ease,background .18s ease}
+    .primary{background:#f32943;color:#fff;box-shadow:0 9px 24px rgba(243,41,67,.2)}
+    .secondary{background:#1a1a1a;color:#fff;border:1px solid #383838}
+    .action:active{transform:scale(.98)}
+    .foot{margin:23px 0 0;color:#686868;font-size:11px;letter-spacing:.4px}
+    #sessionStatus{min-height:18px;margin-top:14px;color:#999;font-size:12px}
+    @media(prefers-reduced-motion:reduce){.action{transition:none}}
+  </style>
+</head>
+<body>
+  <main class="welcome">
+    <img class="logo" src="/icons/bhadex-app-icon.svg" alt="BHADEX PLUGS">
+    <p class="eyebrow">DIGITAL ACCESS, ELEVATED</p>
+    <h1>Welcome to<br>BHADEX PLUGS</h1>
+    <p class="intro">Sign in to your account or create one to explore the store and manage your orders.</p>
+    <div class="actions">
+      <a class="action primary" href="/login.html">Sign In</a>
+      <a class="action secondary" href="/register.html">Create Account</a>
+    </div>
+    <div id="sessionStatus" role="status" aria-live="polite"></div>
+    <p class="foot">SECURE ACCOUNT ACCESS</p>
+  </main>
+  <script>
+    (async()=>{
+      const status=document.getElementById("sessionStatus");
+      try{
+        const response=await fetch("/api/customer/me",{credentials:"same-origin",headers:{"Accept":"application/json"}});
+        if(response.ok){
+          status.textContent="Welcome back. Opening your account…";
+          window.location.replace("/account.html");
+          return;
+        }
+      }catch(error){}
+      status.textContent="";
+    })();
+    if("serviceWorker" in navigator){
+      window.addEventListener("load",()=>navigator.serviceWorker.register("/service-worker.js").catch(()=>{}));
+    }
+  </script>
+</body>
+</html>

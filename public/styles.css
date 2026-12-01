@@ -1890,3 +1890,5 @@ body.app-page-enter{animation:bhadexPageEnter .32s ease-out both}
 @keyframes bhadexPageEnter{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:900px){.app-bottom-nav{bottom:18px}.app-bottom-nav a{font-size:11px}.app-bottom-nav a:hover{background:rgba(255,255,255,.07);color:#fff}}
 @media(prefers-reduced-motion:reduce){body.app-page-enter{animation:none}}
+
+.notification-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.notification-actions button{margin:0}@media(max-width:560px){.notification-actions{width:100%}.notification-actions button{flex:1 1 100%}}

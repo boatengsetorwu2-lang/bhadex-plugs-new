@@ -1340,11 +1340,13 @@ function initializePersonalizedRecommendations() {
     if (Array.isArray(saved)) recentNames = saved.filter(name => typeof name === "string");
   } catch (_) {}
   const viewed = recentNames.map(name => products.find(product => product.name === name)).filter(Boolean);
-  const preferredCategory = viewed[0]?.category;
+  const preferredCategory = purchasedProducts[0]?.category || viewed[0]?.category;
   const description = section.querySelector("#recommendationsDescription");
-  if (description) description.textContent = viewed.length
-    ? "Suggestions based on your recent browsing on this device. Your browsing history stays in this browser."
-    : "A few products to explore. Recommendations will become more relevant as you browse.";
+  if (description) description.textContent = purchasedProducts.length
+    ? "Suggestions informed by products in your order history and your recent browsing."
+    : viewed.length
+      ? "Suggestions based on your recent browsing on this device. Your browsing history stays in this browser."
+      : "A few products to explore. Recommendations will become more relevant as you browse.";
   let suggestions = preferredCategory
     ? products.filter(product => product.category === preferredCategory && !recentNames.includes(product.name))
     : products.filter(product => !recentNames.includes(product.name));

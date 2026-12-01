@@ -1480,13 +1480,16 @@ function renderProducts() {
   const validMin=minLimit===null||Number.isFinite(minLimit)&&minLimit>=0;
   const validMax=maxLimit===null||Number.isFinite(maxLimit)&&maxLimit>=0;
   const rangeValid=validMin&&validMax&&(minLimit===null||maxLimit===null||minLimit<=maxLimit);
+  const durationFilter=document.getElementById("durationFilter")?.value||"all";
+  const requiredDuration=durationFilter==="all"?null:Number(durationFilter);
   let filteredProducts = uniqueProducts.filter(product => {
     const matchesCategory = activeCategory === "All" || product.category === activeCategory;
     const searchableText = [product.name,product.category,product.description,...product.benefits].join(" ").toLowerCase();
     const packagePrices=(product.prices||[]).map(Number).filter(value=>Number.isFinite(value)&&value>0);
     const lowestPrice=packagePrices.length?Math.min(...packagePrices):Infinity;
     const matchesPrice=rangeValid&&(minLimit===null||lowestPrice>=minLimit)&&(maxLimit===null||lowestPrice<=maxLimit);
-    return matchesCategory && searchableText.includes(searchTerm) && matchesPrice;
+    const matchesDuration=requiredDuration===null||(Array.isArray(product.prices)&&product.prices[requiredDuration]!==undefined);
+    return matchesCategory && searchableText.includes(searchTerm) && matchesPrice && matchesDuration;
   });
   const priceMessage=document.getElementById("priceFilterMessage");
   if(priceMessage)priceMessage.textContent=!rangeValid?"Enter a valid range; minimum cannot exceed maximum.":"Prices are filtered using each product's lowest available package price.";
@@ -1651,6 +1654,7 @@ if(productSort)productSort.addEventListener("change",()=>{productSortMode=produc
   const input=document.getElementById(id);
   if(input)input.addEventListener("input",renderProducts);
 });
+document.getElementById("durationFilter")?.addEventListener("change",renderProducts);
 document.getElementById("clearPriceFilter")?.addEventListener("click",()=>{
   ["minProductPrice","maxProductPrice"].forEach(id=>{const input=document.getElementById(id);if(input)input.value="";});
   renderProducts();

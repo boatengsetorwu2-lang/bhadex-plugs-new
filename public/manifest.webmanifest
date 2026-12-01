@@ -24,5 +24,48 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open Store",
+      "short_name": "Store",
+      "url": "/marketplace.html",
+      "icons": [
+        {
+          "src": "/icons/bhadex-app-icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "My Account",
+      "short_name": "Account",
+      "url": "/account.html",
+      "icons": [
+        {
+          "src": "/icons/bhadex-app-icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Track Order",
+      "short_name": "Track",
+      "url": "/track.html",
+      "icons": [
+        {
+          "src": "/icons/bhadex-app-icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
+  ],
+  "categories": [
+    "shopping",
+    "lifestyle",
+    "utilities"
   ]
 }

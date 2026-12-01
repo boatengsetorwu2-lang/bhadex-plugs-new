@@ -461,17 +461,20 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     try {
       const customer = await customerEmail(req);
       const subject = clean(req.body?.subject, 120);
+      const category = clean(req.body?.category, 30).toUpperCase() || "GENERAL";
+      const allowedCategories = ["GENERAL", "PAYMENT", "DELIVERY", "ACCOUNT", "PRODUCT", "REFUND", "TECHNICAL"];
+      if (!allowedCategories.includes(category)) return res.status(400).json({ error: "Choose a valid support category." });
       const message = clean(req.body?.message, 3000);
       const reference = clean(req.body?.reference, 100);
       const priority = clean(req.body?.priority, 10).toUpperCase() || "NORMAL";
       if (subject.length < 3 || message.length < 10) return res.status(400).json({ error: "Enter a subject and a message of at least 10 characters." });
       if (!["LOW", "NORMAL", "HIGH"].includes(priority)) return res.status(400).json({ error: "Choose a valid ticket priority." });
       const result = await pool.query(
-        `INSERT INTO support_tickets(customer_id, customer_email, subject, message, order_reference, priority)
-         VALUES($1,$2,$3,$4,$5,$6)
+        `INSERT INTO support_tickets(customer_id, customer_email, subject, message, order_reference, priority, category)
+         VALUES($1,$2,$3,$4,$5,$6,$7)
          RETURNING id, 'BHD-SUP-' || LPAD(id::text, 6, '0') AS ticket_reference,
-                   status, priority, created_at`,
-        [customer.id, customer.email, subject, message, reference || null, priority]
+                   status, priority, category, created_at`,
+        [customer.id, customer.email, subject, message, reference || null, priority, category]
       );
       res.status(201).json({ success: true, ticket: result.rows[0] });
     } catch (error) {
@@ -485,7 +488,7 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       const customer = await customerEmail(req);
       const result = await pool.query(
         `SELECT id, 'BHD-SUP-' || LPAD(id::text, 6, '0') AS ticket_reference,
-                subject, message, order_reference, status, priority, admin_reply,
+                subject, message, order_reference, status, priority, category, admin_reply,
                 created_at, updated_at
          FROM support_tickets WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 50`,
         [customer.id]

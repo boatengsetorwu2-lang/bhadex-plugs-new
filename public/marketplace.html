@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#080808">
 <title>Digital Subscriptions Marketplace | BHADEX PLUGS</title>
   <meta name="description" content="Browse digital subscriptions and services at BHADEX PLUGS. Compare available products, packages and options in our digital marketplace.">
-<link rel="preload" href="styles.css?v=compact-layout-20261202" as="style">
+<link rel="preload" href="styles.css?v=clean-redesign-20261203" as="style">
   <link rel="stylesheet" href="styles.css?v=compact-layout-20261202">
 <link rel="icon" type="image/svg+xml" href="/icons/bhadex-app-icon.svg?v=black-red-white-20261202">
 <link rel="preconnect" href="https://cdn.simpleicons.org" crossorigin>
@@ -88,6 +88,8 @@
       <button class="category" data-category="Social">Social</button>
     </div>
 
+    <details class="advanced-filters">
+      <summary>Filters & sorting <span>Price · Duration · Availability · Sort</span></summary>
     <div class="price-filter-controls" aria-label="Filter products by price">
       <label for="minProductPrice">Minimum price (GH₵)
         <input id="minProductPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="Any">
@@ -137,6 +139,8 @@
       <div><strong>Recent searches</strong><button type="button" id="clearSearchHistory">Clear history</button></div>
       <div id="searchHistoryItems" class="search-history-items"></div>
     </div>
+    </details>
+
   </section>
 
   <section class="product-grid" id="productGrid">
@@ -144,6 +148,8 @@
   </section>
 
 
+  <details class="market-more-tools">
+    <summary>More store options <span>Compare · Bundles · Currency · Support · Reviews</span></summary>
   <details class="compare-section compare-collapsible" id="subscriptionCompare">
     <summary class="compare-summary"><div class="compare-heading">
       <div><p class="eyebrow">MAKE AN INFORMED CHOICE</p><h2>COMPARE SUBSCRIPTIONS</h2>
@@ -215,6 +221,7 @@
       securely through Paystack checkout.
     </p>
   </section>
+  </details>
 
 </main>
 

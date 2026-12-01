@@ -1478,3 +1478,47 @@ footer { border-color:rgba(255,255,255,.12) !important; }
   #productGrid .product-note { display:none !important; }
   #productGrid .inventory-status { padding:5px 9px !important; font-size:10px !important; }
 }
+
+
+/* TWO PRODUCT CARDS SIDE-BY-SIDE ON MOBILE */
+@media (max-width:560px) {
+  #productGrid {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:10px !important;
+    align-items:stretch;
+  }
+  #productGrid .product-card {
+    min-width:0 !important;
+    padding:10px !important;
+    gap:6px !important;
+    border-radius:14px !important;
+  }
+  #productGrid .product-card-top {
+    gap:5px !important;
+    align-items:flex-start !important;
+    flex-wrap:wrap !important;
+  }
+  #productGrid .product-category { font-size:9px !important; }
+  #productGrid .inventory-status { font-size:9px !important; padding:4px 6px !important; }
+  #productGrid .product-logo { width:36px !important; height:36px !important; }
+  #productGrid .product-logo img { width:24px !important; height:24px !important; }
+  #productGrid .product-name { font-size:14px !important; overflow-wrap:anywhere; }
+  #productGrid .product-description { font-size:10px !important; -webkit-line-clamp:2 !important; }
+  #productGrid .product-rating { font-size:10px !important; }
+  #productGrid .details-btn,#productGrid .wishlist-btn {
+    width:100% !important;
+    min-height:34px !important;
+    padding:6px 5px !important;
+    font-size:10px !important;
+  }
+  #productGrid .product-purchase { min-width:0 !important; }
+  #productGrid .package-select { width:100% !important; min-width:0 !important; font-size:10px !important; padding:7px 5px !important; }
+  #productGrid .buy-btn { width:100% !important; min-height:36px !important; padding:6px 5px !important; font-size:10px !important; line-height:1.2 !important; }
+}
+@media (max-width:350px) {
+  #productGrid { gap:7px !important; }
+  #productGrid .product-card { padding:8px !important; }
+  #productGrid .product-name { font-size:13px !important; }
+  #productGrid .details-btn,#productGrid .wishlist-btn,#productGrid .buy-btn { font-size:9px !important; }
+}

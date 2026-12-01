@@ -1343,3 +1343,5 @@ footer { border-color:rgba(255,255,255,.12) !important; }
 .account-form input[type=checkbox]{width:18px;height:18px;accent-color:#ff263d}
 @media(max-width:760px){.orders-kanban{grid-template-columns:repeat(3,minmax(250px,1fr))}.analytics-bars{height:140px}}
 @media(prefers-reduced-motion:no-preference){.kanban-card,.feature-tool{transition:transform .2s ease,border-color .2s ease}.kanban-card:hover,.feature-tool:hover{transform:translateY(-2px);border-color:rgba(255,65,86,.42)}}
+
+.verified-review{display:inline-flex;align-items:center;gap:5px;color:#8ee6a0;font-size:11px;font-weight:700;margin-top:5px}

@@ -1656,6 +1656,7 @@ async function loadProductAvailability() {
     if (!response.ok) throw new Error("Availability request failed.");
     const data = await response.json();
     productAvailability = Object.assign(Object.create(null), productAvailability, data.availability || {});
+    initializeProductQuestions();
     renderProducts();
     const recommendations = document.getElementById("personalizedRecommendations");
     if (recommendations) { recommendations.remove(); initializePersonalizedRecommendations(); }
@@ -1765,8 +1766,15 @@ function initializeProductQuestions(){
   productSelect.replaceChildren();stockSelect.replaceChildren();
   products.forEach(p=>{const o=document.createElement("option");o.value=p.name;o.textContent=p.name;productSelect.appendChild(o);});
   const unavailable=products.filter(p=>productAvailability[p.name]===false);
-  if(!unavailable.length){const o=document.createElement("option");o.value="";o.textContent="No unavailable products right now";o.disabled=true;stockSelect.appendChild(o);}
-  unavailable.forEach(p=>{const o=document.createElement("option");o.value=p.name;o.textContent=p.name;stockSelect.appendChild(o);});
+  if(!unavailable.length){
+    const o=document.createElement("option");o.value="";o.textContent="No unavailable products right now";o.disabled=true;stockSelect.appendChild(o);
+    stockSelect.disabled=true;
+    const message=document.getElementById("stockAlertMessage");
+    if(message)message.textContent="All listed products are currently marked available. Check back later if a product becomes unavailable.";
+  } else {
+    stockSelect.disabled=false;
+    unavailable.forEach(p=>{const o=document.createElement("option");o.value=p.name;o.textContent=p.name;stockSelect.appendChild(o);});
+  }
   loadPublicProductQuestions();
 }
 async function loadPublicProductQuestions(){

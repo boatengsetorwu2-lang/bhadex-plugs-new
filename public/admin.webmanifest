@@ -1,12 +1,15 @@
 {
   "name": "BHADEX PLUGS Admin",
   "short_name": "BHADEX Admin",
-  "id": "/admin.html",
-  "description": "BHADEX PLUGS administration dashboard",
-  "start_url": "/admin.html?source=admin-pwa",
-  "scope": "/",
+  "id": "/admin-app/",
+  "description": "Separate administrator app for BHADEX PLUGS",
+  "start_url": "/admin-app/",
+  "scope": "/admin-app/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "background_color": "#080808",
   "theme_color": "#080808",
   "icons": [

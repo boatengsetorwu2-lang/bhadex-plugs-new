@@ -580,6 +580,34 @@ body {
     <div id="notificationsList" aria-live="polite"></div>
   </section>
 
+
+  <section class="dashboard-card" id="deliveryEstimates">
+    <h2>Delivery Estimates</h2>
+    <p class="muted">Indicative digital-order time windows only. Your latest order status is the most reliable update.</p>
+    <div id="deliveryEstimatesList"><p class="muted">Loading estimates...</p></div>
+  </section>
+  <section class="dashboard-card" id="notificationSettings">
+    <h2>Notification Preferences</h2>
+    <p class="muted">Choose optional product and marketing emails. Essential payment, security and order updates remain enabled.</p>
+    <form id="notificationPreferencesForm" class="account-form">
+      <label><input type="checkbox" id="productUpdatesPreference"> Product updates and price-change notices</label>
+      <label><input type="checkbox" id="marketingEmailsPreference"> Optional store news and promotions</label>
+      <button type="submit" class="primary-button" id="saveNotificationPreferences">Save Preferences</button>
+    </form>
+    <p id="notificationPreferencesMessage" class="message" role="status"></p>
+  </section>
+  <section class="dashboard-card" id="priceAlerts">
+    <h2>Price Drop Alerts</h2>
+    <p class="muted">Choose a product to receive an email if its listed price is reduced. You can remove alerts below.</p>
+    <form id="priceAlertForm" class="account-form">
+      <label for="priceAlertProduct">Marketplace product</label>
+      <select id="priceAlertProduct" required><option value="">Loading products...</option></select>
+      <button type="submit" class="primary-button">Create Price Alert</button>
+    </form>
+    <p id="priceAlertsMessage" class="message" role="status"></p>
+    <div id="priceAlertsList"></div>
+  </section>
+
   <!-- LOYALTY REWARDS -->
   <section class="dashboard-card" id="rewards">
     <h2>Loyalty Rewards</h2>
@@ -934,6 +962,68 @@ document.getElementById("emailVerifyForm").addEventListener("submit", async even
   catch(error){showMessage("emailChangeMessage",error.message);} finally{button.disabled=false;button.textContent="Verify and change email";}
 });
 
+
+async function loadDashboardSummary(){
+  try{
+    const data=await apiRequest("/api/features/customer/dashboard-summary");
+    const overview=document.getElementById("overview");
+    if(!overview)return;
+    let extra=document.getElementById("dashboardQuickSummary");
+    if(!extra){extra=document.createElement("div");extra.id="dashboardQuickSummary";extra.className="summary-grid";overview.appendChild(extra);}
+    extra.innerHTML="";
+    [["Unread notifications",data.unreadNotifications],["Saved products",data.savedProducts],["Loyalty points",data.loyaltyPoints]].forEach(([label,value])=>{
+      const card=document.createElement("article");card.className="summary-card";
+      const p=document.createElement("p");p.textContent=label;const h=document.createElement("h2");h.textContent=String(value??0);card.append(p,h);extra.appendChild(card);
+    });
+  }catch(error){console.warn("Dashboard summary unavailable:",error.message);}
+}
+async function loadDeliveryEstimates(){
+  const box=document.getElementById("deliveryEstimatesList");if(!box)return;
+  try{
+    const data=await apiRequest("/api/features/customer/delivery-estimates");box.replaceChildren();
+    (data.estimates||[]).forEach(item=>{
+      const row=document.createElement("article");row.className="notification-item";
+      const copy=document.createElement("div");copy.className="notification-copy";
+      const title=document.createElement("strong");title.textContent=item.product+" · "+item.reference;
+      const status=document.createElement("p");status.textContent=item.estimate_label;
+      const dates=document.createElement("small");dates.textContent=item.fulfillment_status==="DELIVERED"?"Delivered: "+new Date(item.delivered_at).toLocaleString():"Indicative window: "+new Date(item.estimated_from).toLocaleDateString()+" – "+new Date(item.estimated_to).toLocaleDateString();
+      copy.append(title,status,dates);row.append(copy);box.appendChild(row);
+    });
+    if(!(data.estimates||[]).length)box.textContent="Your delivery estimates will appear when you have an order.";
+    const note=document.createElement("p");note.className="muted";note.textContent=data.disclaimer||"Estimates are indicative only.";box.appendChild(note);
+  }catch(error){box.textContent=error.message;}
+}
+async function loadNotificationPreferences(){
+  try{const data=await apiRequest("/api/features/customer/notification-preferences");document.getElementById("productUpdatesPreference").checked=!!data.preferences.product_updates;document.getElementById("marketingEmailsPreference").checked=!!data.preferences.marketing_emails;}
+  catch(error){document.getElementById("notificationPreferencesMessage").textContent=error.message;}
+}
+document.getElementById("notificationPreferencesForm")?.addEventListener("submit",async event=>{
+  event.preventDefault();const button=document.getElementById("saveNotificationPreferences");button.disabled=true;
+  try{await apiRequest("/api/features/customer/notification-preferences",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({product_updates:document.getElementById("productUpdatesPreference").checked,marketing_emails:document.getElementById("marketingEmailsPreference").checked})});document.getElementById("notificationPreferencesMessage").textContent="Preferences saved. Essential order and security updates remain enabled.";}
+  catch(error){document.getElementById("notificationPreferencesMessage").textContent=error.message;}finally{button.disabled=false;}
+});
+async function loadPriceAlerts(){
+  const box=document.getElementById("priceAlertsList");if(!box)return;
+  try{const data=await apiRequest("/api/features/customer/price-alerts");box.replaceChildren();
+    (data.alerts||[]).forEach(alert=>{const row=document.createElement("article");row.className="notification-item";
+      const label=document.createElement("strong");label.textContent=alert.product_name;
+      const remove=document.createElement("button");remove.type="button";remove.textContent="Remove alert";
+      remove.addEventListener("click",async()=>{remove.disabled=true;try{await apiRequest("/api/features/customer/price-alerts/"+encodeURIComponent(alert.id),{method:"DELETE"});await loadPriceAlerts();}catch(e){document.getElementById("priceAlertsMessage").textContent=e.message;remove.disabled=false;}});
+      row.append(label,remove);box.appendChild(row);});
+    if(!(data.alerts||[]).length)box.textContent="You have no active price alerts.";
+  }catch(error){box.textContent=error.message;}
+}
+async function loadPriceAlertProducts(){
+  try{const data=await apiRequest("/api/features/public");const select=document.getElementById("priceAlertProduct");select.replaceChildren(new Option("Choose a product",""));(data.products||[]).forEach(p=>select.add(new Option(p.name,p.name)));}
+  catch(error){document.getElementById("priceAlertProduct").innerHTML='<option value="">Products unavailable</option>';}
+}
+document.getElementById("priceAlertForm")?.addEventListener("submit",async event=>{
+  event.preventDefault();const button=event.currentTarget.querySelector("button");button.disabled=true;
+  try{const result=await apiRequest("/api/features/customer/price-alerts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({product:document.getElementById("priceAlertProduct").value})});document.getElementById("priceAlertsMessage").textContent=result.message;await loadPriceAlerts();}
+  catch(error){document.getElementById("priceAlertsMessage").textContent=error.message;}finally{button.disabled=false;}
+});
+
+
 // CUSTOMER NOTIFICATIONS
 async function loadNotifications() {
   const list = document.getElementById("notificationsList");
@@ -993,6 +1083,7 @@ async function loadAccount() {
 
     await loadOrders();
     await loadNotifications();
+    await Promise.all([loadDashboardSummary(),loadDeliveryEstimates(),loadNotificationPreferences(),loadPriceAlertProducts(),loadPriceAlerts()]);
     await loadCustomerReviewOptions();
     await loadRewards();
     await loadReferral();

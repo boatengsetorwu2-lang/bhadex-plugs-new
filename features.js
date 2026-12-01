@@ -37,6 +37,14 @@ async function sendSupportReplyEmail({ to, ticketReference, subject, reply, stat
 }
 
 
+async function sendPriceDropNotice(email, product) {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) return;
+  const safe=String(product).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  await axios.post("https://api.resend.com/emails",{from:process.env.RESEND_FROM_EMAIL,to:[email],
+    subject:"A BHADEX PLUGS price has changed",html:`<div style="font-family:Arial,sans-serif;padding:24px"><h2>BHADEX PLUGS</h2><p>The listed price for ${safe} has decreased. Check the current options in the marketplace.</p><a href="${process.env.BASE_URL}/marketplace.html">View marketplace</a></div>`},
+    {headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,"Content-Type":"application/json"}});
+}
+
 async function sendStockAvailableNotice(email, product) {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) return;
   const safeProduct=String(product).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -864,12 +872,25 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       const active = req.body?.active === true;
       const availability = clean(req.body?.availability, 30).toUpperCase();
       if (!["AVAILABLE", "LIMITED", "UNAVAILABLE"].includes(availability)) return res.status(400).json({ error: "Invalid availability." });
+      const before=await pool.query("SELECT name,prices FROM store_products WHERE id=$1",[id]);
+      if(!before.rows.length)return res.status(404).json({error:"Product not found."});
+      const oldPrices=Array.isArray(before.rows[0].prices)?before.rows[0].prices:[];
+      const pricesProvided=Array.isArray(req.body?.prices);
+      const newPrices=pricesProvided?req.body.prices:oldPrices;
+      if(!Array.isArray(newPrices)||newPrices.length>20||newPrices.some(v=>!Number.isFinite(Number(v))||Number(v)<=0||Number(v)>1000000))
+        return res.status(400).json({error:"Prices must be positive numeric values."});
       const result = await pool.query(
-        "UPDATE store_products SET active=$1, availability=$2, updated_at=NOW() WHERE id=$3 RETURNING *",
-        [active, availability, id]
+        "UPDATE store_products SET active=$1, availability=$2, prices=$3::jsonb, updated_at=NOW() WHERE id=$4 RETURNING *",
+        [active, availability, JSON.stringify(newPrices), id]
       );
       if (!result.rows.length) return res.status(404).json({ error: "Product not found." });
       await logAdminActivity(req, "Product updated", result.rows[0].name + " · " + availability + " · " + (active ? "Active" : "Hidden"));
+      const priceDropped=pricesProvided&&newPrices.some((v,i)=>oldPrices[i]!==undefined&&Number(v)<Number(oldPrices[i]));
+      if(priceDropped){
+        const subscribers=await pool.query("SELECT email FROM product_price_alerts WHERE product_name=$1",[result.rows[0].name]);
+        for(const subscriber of subscribers.rows){try{await sendPriceDropNotice(subscriber.email,result.rows[0].name);}catch(mailError){console.error("Price drop email error:",mailError.response?.data||mailError.message);}}
+        if(subscribers.rows.length)await pool.query("DELETE FROM product_price_alerts WHERE product_name=$1",[result.rows[0].name]);
+      }
       if (availability === "AVAILABLE") {
         const subscribers = await pool.query("SELECT email FROM product_stock_subscribers WHERE product_name=$1", [result.rows[0].name]);
         for (const subscriber of subscribers.rows) {
@@ -1293,6 +1314,130 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
   router.get("/admin/currency-rates", requireAdmin, async(req,res)=>{
     try{const r=await pool.query("SELECT setting_key,setting_value FROM store_settings WHERE setting_key LIKE 'fx_%'");const rates={};r.rows.forEach(x=>rates[x.setting_key.slice(3)]=Number(x.setting_value));res.json({rates});}
     catch(error){res.status(500).json({error:"Unable to load currency rates."});}
+  });
+
+
+  // Customer dashboard summary: only the signed-in customer's own data.
+  router.get("/customer/dashboard-summary", requireCustomer, async (req,res) => {
+    try {
+      const customerId=req.session.customerId;
+      const [orders, notices, wishlist, rewards] = await Promise.all([
+        pool.query(`SELECT COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE fulfillment_status='PENDING')::int AS pending,
+          COUNT(*) FILTER (WHERE fulfillment_status='PROCESSING')::int AS processing,
+          COUNT(*) FILTER (WHERE fulfillment_status='DELIVERED')::int AS delivered
+          FROM orders WHERE LOWER(customer_email)=LOWER((SELECT email FROM customers WHERE id=$1))`,[customerId]),
+        pool.query("SELECT COUNT(*)::int AS unread FROM customer_notifications WHERE customer_id=$1 AND is_read=FALSE",[customerId]),
+        pool.query("SELECT COUNT(*)::int AS saved FROM customer_wishlist WHERE customer_id=$1",[customerId]),
+        pool.query("SELECT COALESCE(SUM(points),0)::int AS points FROM loyalty_ledger WHERE customer_id=$1",[customerId])
+      ]);
+      res.json({orders:orders.rows[0],unreadNotifications:notices.rows[0].unread,savedProducts:wishlist.rows[0].saved,loyaltyPoints:rewards.rows[0].points});
+    } catch(error) { console.error("Dashboard summary error:",error.message);res.status(500).json({error:"Unable to load dashboard summary."}); }
+  });
+
+  // Indicative digital-order delivery window; never presented as a guarantee.
+  router.get("/customer/delivery-estimates", requireCustomer, async(req,res)=>{
+    try {
+      const r=await pool.query(`SELECT reference,product,fulfillment_status,created_at,delivered_at
+        FROM orders WHERE LOWER(customer_email)=LOWER((SELECT email FROM customers WHERE id=$1))
+        ORDER BY created_at DESC LIMIT 100`,[req.session.customerId]);
+      const estimates=r.rows.map(o=>{
+        const start=new Date(o.created_at),end=new Date(o.created_at);
+        start.setDate(start.getDate()+1);end.setDate(end.getDate()+3);
+        return {...o,estimated_from:o.fulfillment_status==="DELIVERED"?o.delivered_at:start.toISOString(),
+          estimated_to:o.fulfillment_status==="DELIVERED"?o.delivered_at:end.toISOString(),
+          estimate_label:o.fulfillment_status==="DELIVERED"?"Delivered":o.fulfillment_status==="CANCELLED"?"Cancelled":"Indicative 1–3 day window"};
+      });
+      res.json({estimates,disclaimer:"Estimates are indicative only and may change. Your latest order status is the most reliable update."});
+    } catch(error){res.status(500).json({error:"Unable to load delivery estimates."});}
+  });
+
+  // Notification preferences only control optional messages; essential order/security updates remain enabled.
+  router.get("/customer/notification-preferences", requireCustomer, async(req,res)=>{
+    try{
+      const r=await pool.query(`INSERT INTO customer_notification_preferences(customer_id)
+        VALUES($1) ON CONFLICT(customer_id) DO UPDATE SET customer_id=EXCLUDED.customer_id
+        RETURNING product_updates,marketing_emails`,[req.session.customerId]);
+      res.json({preferences:r.rows[0],essentialUpdates:true});
+    }catch(error){res.status(500).json({error:"Unable to load notification preferences."});}
+  });
+  router.patch("/customer/notification-preferences", requireCustomer, async(req,res)=>{
+    try{
+      const productUpdates=req.body?.product_updates===true,marketingEmails=req.body?.marketing_emails===true;
+      const r=await pool.query(`INSERT INTO customer_notification_preferences(customer_id,product_updates,marketing_emails)
+        VALUES($1,$2,$3) ON CONFLICT(customer_id) DO UPDATE SET product_updates=EXCLUDED.product_updates,
+        marketing_emails=EXCLUDED.marketing_emails,updated_at=NOW()
+        RETURNING product_updates,marketing_emails`,[req.session.customerId,productUpdates,marketingEmails]);
+      res.json({success:true,preferences:r.rows[0],essentialUpdates:true});
+    }catch(error){res.status(500).json({error:"Unable to save notification preferences."});}
+  });
+
+  router.get("/customer/price-alerts", requireCustomer, async(req,res)=>{
+    try{const r=await pool.query("SELECT id,product_name,created_at FROM product_price_alerts WHERE customer_id=$1 ORDER BY created_at DESC",[req.session.customerId]);res.json({alerts:r.rows});}
+    catch(error){res.status(500).json({error:"Unable to load price alerts."});}
+  });
+  router.post("/customer/price-alerts", requireCustomer, async(req,res)=>{
+    try{
+      const product=clean(req.body?.product,100);
+      const customer=await pool.query("SELECT email FROM customers WHERE id=$1",[req.session.customerId]);
+      if(!customer.rows.length)return res.status(401).json({error:"Please sign in again."});
+      const exists=await pool.query("SELECT 1 FROM store_products WHERE name=$1 AND active=TRUE",[product]);
+      if(!product||!exists.rows.length)return res.status(400).json({error:"Choose an active marketplace product."});
+      await pool.query(`INSERT INTO product_price_alerts(customer_id,product_name,email) VALUES($1,$2,$3)
+        ON CONFLICT(customer_id,product_name) DO NOTHING`,[req.session.customerId,product,customer.rows[0].email]);
+      res.status(201).json({success:true,message:"Price alert saved. You can remove it from your account at any time."});
+    }catch(error){res.status(500).json({error:"Unable to save price alert."});}
+  });
+  router.delete("/customer/price-alerts/:id", requireCustomer, async(req,res)=>{
+    try{const r=await pool.query("DELETE FROM product_price_alerts WHERE id=$1 AND customer_id=$2 RETURNING id",[Number(req.params.id),req.session.customerId]);if(!r.rows.length)return res.status(404).json({error:"Price alert not found."});res.json({success:true});}
+    catch(error){res.status(500).json({error:"Unable to remove price alert."});}
+  });
+
+  // Public campaign pages contain plain text only; no customer-supplied HTML is rendered.
+  router.get("/campaigns", async(req,res)=>{
+    try{const r=await pool.query(`SELECT slug,title,summary,body,cta_label,cta_url,starts_at,ends_at
+      FROM store_campaigns WHERE active=TRUE AND (starts_at IS NULL OR starts_at<=NOW())
+      AND (ends_at IS NULL OR ends_at>=NOW()) ORDER BY created_at DESC LIMIT 20`);res.json({campaigns:r.rows});}
+    catch(error){res.status(500).json({error:"Unable to load promotions."});}
+  });
+  router.get("/admin/campaigns", requireAdmin, async(req,res)=>{
+    try{const r=await pool.query("SELECT * FROM store_campaigns ORDER BY created_at DESC LIMIT 100");res.json({campaigns:r.rows});}
+    catch(error){res.status(500).json({error:"Unable to load campaigns."});}
+  });
+  router.post("/admin/campaigns", requireAdmin, async(req,res)=>{
+    try{
+      const slug=clean(req.body?.slug,100).toLowerCase().replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");
+      const title=clean(req.body?.title,140),summary=clean(req.body?.summary,500),body=clean(req.body?.body,3000);
+      const ctaLabel=clean(req.body?.cta_label,60)||"Explore Marketplace",ctaUrl=clean(req.body?.cta_url,300)||"/marketplace.html";
+      if(!slug||!title||!summary)return res.status(400).json({error:"Enter a campaign slug, title and summary."});
+      if(!/^\/(marketplace|help|about)\.html$/.test(ctaUrl))return res.status(400).json({error:"CTA must link to an approved BHADEX PLUGS page."});
+      const active=req.body?.active===true;
+      const r=await pool.query(`INSERT INTO store_campaigns(slug,title,summary,body,cta_label,cta_url,active)
+        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,[slug,title,summary,body,ctaLabel,ctaUrl,active]);
+      await logAdminActivity(req,"Campaign created",title);res.status(201).json({campaign:r.rows[0]});
+    }catch(error){res.status(error.code==="23505"?409:500).json({error:error.code==="23505"?"That campaign slug is already in use.":"Unable to create campaign."});}
+  });
+  router.patch("/admin/campaigns/:id", requireAdmin, async(req,res)=>{
+    try{
+      const id=Number(req.params.id),active=req.body?.active===true;
+      const r=await pool.query("UPDATE store_campaigns SET active=$1,updated_at=NOW() WHERE id=$2 RETURNING id,title,active",[active,id]);
+      if(!r.rows.length)return res.status(404).json({error:"Campaign not found."});
+      await logAdminActivity(req,"Campaign visibility changed",r.rows[0].title+" · "+(active?"Active":"Hidden"));res.json({campaign:r.rows[0]});
+    }catch(error){res.status(500).json({error:"Unable to update campaign."});}
+  });
+
+  router.get("/admin/database-health", requireAdmin, async(req,res)=>{
+    try{
+      const [ping,counts]=await Promise.all([
+        pool.query("SELECT NOW() AS checked_at, current_database() AS database_name, version() AS database_version"),
+        pool.query(`SELECT (SELECT COUNT(*) FROM orders)::int AS orders,
+          (SELECT COUNT(*) FROM customers)::int AS customers,
+          (SELECT COUNT(*) FROM store_products)::int AS products`)
+      ]);
+      res.json({healthy:true,checkedAt:ping.rows[0].checked_at,databaseName:ping.rows[0].database_name,
+        databaseVersion:ping.rows[0].database_version,counts:counts.rows[0],
+        backupStatus:"Not verifiable from this application. Check your database host's backup settings."});
+    }catch(error){console.error("Database health check failed:",error.message);res.status(503).json({healthy:false,error:"Database health check failed."});}
   });
 
   return router;

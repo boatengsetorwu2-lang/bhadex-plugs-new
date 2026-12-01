@@ -1562,7 +1562,22 @@
         heading.append(title, categoryTag);
         const meta = document.createElement("p");
         meta.className = "muted";
-        meta.textContent = (ticket.customer_email || "No email") + " · " + new Date(ticket.created_at).toLocaleString() + (ticket.order_reference ? " · Order: " + ticket.order_reference : "");
+        const createdAt = new Date(ticket.created_at);
+        const ageMs = Number.isNaN(createdAt.getTime()) ? 0 : Math.max(0, Date.now() - createdAt.getTime());
+        const ageHours = Math.floor(ageMs / 3600000);
+        const ageLabel = ageHours < 1 ? "Less than 1 hour old" : ageHours < 24 ? ageHours + " hour(s) old" : Math.floor(ageHours / 24) + " day(s) old";
+        meta.textContent = (ticket.customer_email || "No email") + " · " + (Number.isNaN(createdAt.getTime()) ? "Date unavailable" : createdAt.toLocaleString()) + (ticket.order_reference ? " · Order: " + ticket.order_reference : "");
+        const ageBadge = document.createElement("span");
+        ageBadge.className = "status";
+        const isUnresolved = !["RESOLVED","CLOSED"].includes(String(ticket.status || "OPEN").toUpperCase());
+        ageBadge.textContent = isUnresolved ? ageLabel : "Submitted " + ageLabel.toLowerCase();
+        if (isUnresolved && ageHours >= 72) {
+          ageBadge.style.cssText = "border-color:#ff263d;color:#ff7b88;background:rgba(255,38,61,.12);";
+          ageBadge.title = "This ticket has remained unresolved for at least 72 hours.";
+        } else if (isUnresolved && ageHours >= 24) {
+          ageBadge.style.cssText = "border-color:#d99b32;color:#f2c36f;background:rgba(217,155,50,.12);";
+          ageBadge.title = "This ticket has remained unresolved for at least 24 hours.";
+        }
         const message = document.createElement("p");
         message.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;";
         message.textContent = ticket.message || "";
@@ -1601,7 +1616,7 @@
             save.textContent = "Save ticket & send reply";
           }
         });
-        card.append(heading,meta,message,controls,reply,save);
+        card.append(heading,meta,ageBadge,message,controls,reply,save);
         list.appendChild(card);
       });
     }

@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080808">
-  <link rel="manifest" href="/admin.webmanifest?v=admin-install-20261205">
-  <link rel="icon" type="image/svg+xml" href="/icons/bhadex-app-icon.svg">
+  <link rel="manifest" href="/admin.webmanifest?v=admin-brand-20261201">
+  <link rel="icon" type="image/svg+xml" href="/icons/bhadex-admin-icon.svg">
   <title>BHADEX PLUGS | Admin Dashboard</title>
 
   <style>
@@ -536,6 +536,9 @@
       .stat:hover { transform:none; }
     }
 
+  
+    .admin-brand{display:flex;align-items:center;gap:13px;min-width:0}.admin-brand img{width:54px;height:54px;flex:0 0 54px;border-radius:15px;box-shadow:0 8px 28px rgba(255,38,61,.22)}.admin-brand h1{font-size:clamp(22px,4vw,30px);letter-spacing:.3px}.admin-brand h1 span{color:var(--red)}
+    @media(max-width:480px){.admin-brand img{width:46px;height:46px;flex-basis:46px;border-radius:13px}}
   </style>
 </head>
 
@@ -544,7 +547,7 @@
   <div class="container">
 
     <section id="loginSection" class="login-box panel">
-      <h1>BHADEX <span>PLUGS</span></h1>
+      <div class="admin-brand"><img src="/icons/bhadex-admin-icon.svg" alt="BHADEX Admin logo"><h1>BHADEX <span>ADMIN</span></h1></div>
       <p class="muted">Administrator login</p>
 
       <form id="loginForm">

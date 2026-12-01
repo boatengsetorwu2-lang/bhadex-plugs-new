@@ -757,6 +757,7 @@ body {
         <option value="amount-high">Amount: high to low</option>
         <option value="amount-low">Amount: low to high</option>
       </select>
+      <button type="button" class="secondary-button" id="exportMyOrders">Export My Orders (CSV)</button>
     </div>
     <p id="orderHistoryCount" class="muted" aria-live="polite"></p>
     <div id="ordersList">
@@ -1224,6 +1225,24 @@ function printOrderReceipt(order) {
   receiptWindow.document.close();
 }
 
+// Export only the signed-in customer's already-loaded order history.
+document.getElementById("exportMyOrders")?.addEventListener("click",()=>{
+  if(!customerOrders.length){showMessage("orderHistoryCount","There are no orders to export.");return;}
+  const columns=["Reference","Product","Package","Amount","Currency","Payment Status","Delivery Status","Order Date"];
+  const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+  const rows=customerOrders.map(order=>[
+    order.reference||order.order_reference,order.product,order.package,Number(order.amount||0).toFixed(2),
+    order.currency||"GHS",order.status,order.fulfillment_status||order.delivery_status,
+    order.created_at||order.createdAt
+  ]);
+  const csv=[columns,...rows].map(row=>row.map(quote).join(",")).join("\r\n");
+  const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");link.href=url;link.download="bhadex-plugs-my-orders.csv";
+  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  showMessage("orderHistoryCount","Your order history CSV has been prepared.",true);
+});
+
 // CUSTOMER ORDER HISTORY SEARCH, FILTER AND SORT
 ["orderHistorySearch","orderHistoryStatus","orderHistorySort"].forEach(id => {
   const control = document.getElementById(id);
@@ -1542,6 +1561,19 @@ function createOrderElement(order) {
   reference.className = "reference";
   reference.textContent = "Reference: " + (order.reference || "");
   item.appendChild(reference);
+
+  const copyReferenceButton=document.createElement("button");
+  copyReferenceButton.type="button";
+  copyReferenceButton.className="secondary-button";
+  copyReferenceButton.textContent="Copy Reference";
+  copyReferenceButton.addEventListener("click",async()=>{
+    const value=String(order.reference||"");
+    if(!value)return;
+    try{await navigator.clipboard.writeText(value);copyReferenceButton.textContent="Copied!";}
+    catch{copyReferenceButton.textContent="Select reference above";}
+    setTimeout(()=>{copyReferenceButton.textContent="Copy Reference";},2200);
+  });
+  item.appendChild(copyReferenceButton);
 
   const trackButton = document.createElement("button");
   trackButton.className = "secondary-button";

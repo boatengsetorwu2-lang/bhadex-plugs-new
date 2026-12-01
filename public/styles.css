@@ -1595,3 +1595,12 @@ footer { border-color:rgba(255,255,255,.12) !important; }
   .install-app-btn .install-app-icon { width:23px; height:23px; }
 }
 @media(prefers-reduced-motion:reduce) { .install-app-btn { transition:none; } }
+
+/* Optional accessible light theme and theme control */
+.theme-toggle{flex:0 0 auto;min-height:40px;padding:9px 13px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:#242424;color:#fff;font-weight:700;cursor:pointer}
+html[data-theme="light"] body{background:#f4f5f8;color:#171717}
+html[data-theme="light"] .topbar{background:rgba(255,255,255,.94);border-color:#ddd}
+html[data-theme="light"] .topbar nav a,html[data-theme="light"] .theme-toggle{background:#fff;color:#171717;border-color:#ddd}
+html[data-theme="light"] .product-card,html[data-theme="light"] .store-controls,html[data-theme="light"] .market-hero,html[data-theme="light"] .status-card,html[data-theme="light"] .status-hero{background:#fff;color:#171717;border-color:#ddd}
+html[data-theme="light"] .product-card p,html[data-theme="light"] .status-muted{color:#555}
+@media(max-width:560px){.theme-toggle{min-height:40px;padding:8px 11px;font-size:11px}}

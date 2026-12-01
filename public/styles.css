@@ -1548,65 +1548,50 @@ footer { border-color:rgba(255,255,255,.12) !important; }
 }
 
 
-/* BHADEX PLUGS — PREMIUM APP INSTALL CONTROL */
+/* BHADEX PLUGS — REDESIGNED INSTALL BUTTON */
 .install-app-btn {
-  position:relative;
-  display:inline-flex;
-  flex:0 0 auto;
+  display:inline-flex !important;
+  flex:0 0 auto !important;
   align-items:center;
   justify-content:center;
   gap:9px;
-  min-height:42px;
-  padding:0 17px;
-  border:1px solid rgba(255,82,101,.62);
-  border-radius:999px;
-  background:linear-gradient(145deg,rgba(255,55,79,.2),rgba(160,0,30,.12));
-  color:#fff;
+  min-height:46px;
+  padding:0 20px;
+  border:1px solid #ff7888;
+  border-radius:14px;
+  background:linear-gradient(135deg,#ff4058 0%,#e6002d 55%,#a90020 100%);
+  color:#fff !important;
   font-family:inherit;
-  font-size:12px;
-  font-weight:800;
-  letter-spacing:.025em;
+  font-size:13px;
+  font-weight:850;
+  letter-spacing:.02em;
   line-height:1;
   white-space:nowrap;
   cursor:pointer;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 5px 18px rgba(255,38,61,.16);
-  backdrop-filter:blur(14px);
-  -webkit-backdrop-filter:blur(14px);
-  transition:transform .2s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease;
+  box-shadow:0 7px 22px rgba(255,28,58,.34),inset 0 1px 0 rgba(255,255,255,.3);
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
 }
-.install-app-btn::before {
-  content:"";
-  display:inline-block;
-  width:17px;
-  height:17px;
-  flex:0 0 17px;
-  border-radius:50%;
-  background:linear-gradient(135deg,#ff6478,#e90032);
-  box-shadow:0 2px 9px rgba(255,38,61,.35);
-}
-.install-app-btn::after {
-  content:"↓";
-  position:absolute;
-  left:22px;
-  top:50%;
-  transform:translateY(-54%);
+.install-app-btn .install-app-icon {
+  display:inline-grid;
+  place-items:center;
+  width:25px;
+  height:25px;
+  border-radius:8px;
+  background:rgba(20,0,5,.24);
   color:#fff;
-  font-size:13px;
+  font-size:18px;
   font-weight:900;
 }
 .install-app-btn:hover {
   transform:translateY(-2px);
-  border-color:#ff7180;
-  background:linear-gradient(145deg,rgba(255,55,79,.34),rgba(190,0,36,.22));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 23px rgba(255,38,61,.25);
+  filter:brightness(1.1);
+  box-shadow:0 10px 28px rgba(255,28,58,.46),inset 0 1px 0 rgba(255,255,255,.35);
 }
-.install-app-btn:active { transform:translateY(0) scale(.97); }
+.install-app-btn:active { transform:scale(.97); }
 .install-app-btn:focus-visible { outline:2px solid #fff; outline-offset:3px; }
 .install-app-btn[hidden] { display:none !important; }
 @media(max-width:560px) {
- .install-app-btn { min-height:40px; padding:0 14px; gap:8px; font-size:11px; }
- .install-app-btn::after { left:19px; }
+  .install-app-btn { min-height:42px; padding:0 14px; gap:7px; border-radius:12px; font-size:12px; }
+  .install-app-btn .install-app-icon { width:23px; height:23px; }
 }
-@media(prefers-reduced-motion:reduce) {
- .install-app-btn { transition:none; }
-}
+@media(prefers-reduced-motion:reduce) { .install-app-btn { transition:none; } }

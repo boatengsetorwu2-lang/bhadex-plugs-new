@@ -1482,6 +1482,7 @@ function renderProducts() {
   const rangeValid=validMin&&validMax&&(minLimit===null||maxLimit===null||minLimit<=maxLimit);
   const durationFilter=document.getElementById("durationFilter")?.value||"all";
   const requiredDuration=durationFilter==="all"?null:Number(durationFilter);
+  const availabilityFilter=document.getElementById("availabilityFilter")?.value||"all";
   let filteredProducts = uniqueProducts.filter(product => {
     const matchesCategory = activeCategory === "All" || product.category === activeCategory;
     const searchableText = [product.name,product.category,product.description,...product.benefits].join(" ").toLowerCase();
@@ -1489,7 +1490,9 @@ function renderProducts() {
     const lowestPrice=packagePrices.length?Math.min(...packagePrices):Infinity;
     const matchesPrice=rangeValid&&(minLimit===null||lowestPrice>=minLimit)&&(maxLimit===null||lowestPrice<=maxLimit);
     const matchesDuration=requiredDuration===null||(Array.isArray(product.prices)&&product.prices[requiredDuration]!==undefined);
-    return matchesCategory && searchableText.includes(searchTerm) && matchesPrice && matchesDuration;
+    const isAvailable=productAvailability[product.name]!==false;
+    const matchesAvailability=availabilityFilter==="all"||(availabilityFilter==="available"&&isAvailable)||(availabilityFilter==="unavailable"&&!isAvailable);
+    return matchesCategory && searchableText.includes(searchTerm) && matchesPrice && matchesDuration && matchesAvailability;
   });
   const priceMessage=document.getElementById("priceFilterMessage");
   if(priceMessage)priceMessage.textContent=!rangeValid?"Enter a valid range; minimum cannot exceed maximum.":"Prices are filtered using each product's lowest available package price.";
@@ -1502,6 +1505,14 @@ function renderProducts() {
   else if(productSortMode==="available")filteredProducts.sort((a,b)=>Number(productAvailability[b.name]!==false)-Number(productAvailability[a.name]!==false));
   const count=document.getElementById("productResultCount");
   if(count)count.textContent="Showing "+filteredProducts.length+" of "+uniqueProducts.length+" products";
+  const activeSummary=[];
+  if(searchTerm)activeSummary.push('Search: "'+searchTerm+'"');
+  if(activeCategory!=="All")activeSummary.push("Category: "+activeCategory);
+  if(minLimit!==null||maxLimit!==null)activeSummary.push("Price: "+(minLimit===null?"any":"GH₵"+minLimit)+" – "+(maxLimit===null?"any":"GH₵"+maxLimit));
+  if(durationFilter!=="all")activeSummary.push("Duration: "+packageNames[Number(durationFilter)]);
+  if(availabilityFilter!=="all")activeSummary.push(availabilityFilter==="available"?"Available only":"Out of stock only");
+  const activeFilters=document.getElementById("activeStoreFilters");
+  if(activeFilters)activeFilters.textContent=activeSummary.length?"Active filters: "+activeSummary.join(" · "):"No filters applied.";
   if (filteredProducts.length === 0) {
     productGrid.innerHTML = `
       <div class="empty-state">
@@ -1655,6 +1666,17 @@ if(productSort)productSort.addEventListener("change",()=>{productSortMode=produc
   if(input)input.addEventListener("input",renderProducts);
 });
 document.getElementById("durationFilter")?.addEventListener("change",renderProducts);
+document.getElementById("availabilityFilter")?.addEventListener("change",renderProducts);
+document.getElementById("clearAllStoreFilters")?.addEventListener("click",()=>{
+  if(searchInput)searchInput.value="";
+  ["minProductPrice","maxProductPrice"].forEach(id=>{const input=document.getElementById(id);if(input)input.value="";});
+  const duration=document.getElementById("durationFilter");if(duration)duration.value="all";
+  const availability=document.getElementById("availabilityFilter");if(availability)availability.value="all";
+  if(productSort){productSort.value="recommended";productSortMode="recommended";}
+  activeCategory="All";
+  document.querySelectorAll(".category").forEach(button=>button.classList.toggle("active",button.dataset.category==="All"));
+  renderProducts();
+});
 document.getElementById("clearPriceFilter")?.addEventListener("click",()=>{
   ["minProductPrice","maxProductPrice"].forEach(id=>{const input=document.getElementById(id);if(input)input.value="";});
   renderProducts();

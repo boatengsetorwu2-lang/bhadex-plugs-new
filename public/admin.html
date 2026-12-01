@@ -685,7 +685,16 @@
         <div id="inventoryAlerts" class="inventory-alerts" aria-live="polite"></div>
         <div id="inventoryList" class="inventory-list"></div>
       </section>
-      <section class="panel" id="productManagementPanel"><h2>Product Management Centre</h2><p class="muted">Set visibility, availability and package prices in GHS.</p><p id="productManagementMessage" class="message">Loading products...</p><div id="productManagementList" class="inventory-list"></div></section>
+      <section class="panel" id="productManagementPanel"><h2>Product Management Centre</h2><p class="muted">Set visibility, availability and package prices in GHS.</p><form id="createProductForm" class="feature-tool-grid">
+          <input id="newProductName" maxlength="100" placeholder="New product name" required>
+          <input id="newProductCategory" maxlength="50" placeholder="Category" required>
+          <input id="newProductPrices" placeholder="GHS prices e.g. 25, 70, 135" required>
+          <input id="newProductLogo" type="url" placeholder="HTTPS logo URL (optional)">
+          <input id="newProductBenefits" placeholder="Benefits separated by commas">
+          <textarea id="newProductDescription" maxlength="1200" placeholder="Product description"></textarea>
+          <button type="submit" class="secondary">Add Product</button>
+        </form>
+        <p id="productManagementMessage" class="message">Loading products...</p><div id="productManagementList" class="inventory-list"></div></section>
 
       <!-- LIVE CUSTOMER CHAT -->
       <section class="panel">
@@ -1465,10 +1474,37 @@
 
     async function loadProductManagement(){
       const box=document.getElementById("productManagementList"),msg=document.getElementById("productManagementMessage");box.replaceChildren();
-      try{const data=await request("/api/features/admin/products");msg.textContent=(data.products||[]).length+" product(s).";
-        (data.products||[]).forEach(p=>{const row=document.createElement("article");row.className="feature-tool";const title=document.createElement("strong");title.textContent=p.name+" · "+p.category;const active=document.createElement("select");active.add(new Option("Visible","true"));active.add(new Option("Hidden","false"));active.value=String(!!p.active);const availability=document.createElement("select");["AVAILABLE","LIMITED","UNAVAILABLE"].forEach(v=>availability.add(new Option(v,v)));availability.value=p.availability||"AVAILABLE";const prices=document.createElement("input");prices.type="text";prices.value=Array.isArray(p.prices)?p.prices.join(", "):"";prices.placeholder="GHS prices separated by commas";const save=document.createElement("button");save.type="button";save.className="secondary";save.textContent="Save Product";save.addEventListener("click",async()=>{save.disabled=true;try{const nums=prices.value.split(",").map(x=>Number(x.trim()));if(!nums.length||nums.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Enter valid comma-separated GHS prices.");await request("/api/features/admin/products/"+encodeURIComponent(p.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:active.value==="true",availability:availability.value,prices:nums})});msg.textContent=p.name+" saved.";await loadProductManagement();}catch(e){msg.textContent=e.message;save.disabled=false;}});row.append(title,active,availability,prices,save);box.appendChild(row);});
+      try{
+        const data=await request("/api/features/admin/products");msg.textContent=(data.products||[]).length+" product(s).";
+        (data.products||[]).forEach(p=>{
+          const row=document.createElement("article");row.className="feature-tool";
+          const title=document.createElement("strong");title.textContent=p.name;
+          const category=document.createElement("input");category.value=p.category||"";category.maxLength=50;category.placeholder="Category";
+          const description=document.createElement("textarea");description.value=p.description||"";description.maxLength=1200;description.rows=2;description.placeholder="Description";
+          const active=document.createElement("select");active.add(new Option("Visible","true"));active.add(new Option("Hidden","false"));active.value=String(!!p.active);
+          const availability=document.createElement("select");["AVAILABLE","LIMITED","UNAVAILABLE"].forEach(v=>availability.add(new Option(v,v)));availability.value=p.availability||"AVAILABLE";
+          const prices=document.createElement("input");prices.type="text";prices.value=Array.isArray(p.prices)?p.prices.join(", "):"";prices.placeholder="GHS prices separated by commas";
+          const order=document.createElement("input");order.type="number";order.step="1";order.value=String(p.sort_order??100);order.placeholder="Sort order";
+          const save=document.createElement("button");save.type="button";save.className="secondary";save.textContent="Save Product";
+          save.addEventListener("click",async()=>{save.disabled=true;try{
+            const nums=prices.value.split(",").map(x=>Number(x.trim()));if(!nums.length||nums.length>3||nums.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Enter 1–3 valid comma-separated GHS prices.");
+            await request("/api/features/admin/products/"+encodeURIComponent(p.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:active.value==="true",availability:availability.value,prices:nums,category:category.value,description:description.value,sort_order:Number(order.value)})});
+            msg.textContent=p.name+" saved. Checkout prices are updated from the catalogue.";await loadProductManagement();
+          }catch(e){msg.textContent=e.message;save.disabled=false;}});
+          row.append(title,category,description,active,availability,prices,order,save);box.appendChild(row);
+        });
       }catch(e){msg.textContent=e.message;}
     }
+    document.getElementById("createProductForm")?.addEventListener("submit",async event=>{
+      event.preventDefault();const button=event.currentTarget.querySelector("button"),msg=document.getElementById("productManagementMessage");button.disabled=true;
+      try{
+        const prices=document.getElementById("newProductPrices").value.split(",").map(x=>Number(x.trim()));
+        const benefits=document.getElementById("newProductBenefits").value.split(",").map(x=>x.trim()).filter(Boolean);
+        await request("/api/features/admin/products",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:document.getElementById("newProductName").value,category:document.getElementById("newProductCategory").value,prices,logo:document.getElementById("newProductLogo").value,benefits,description:document.getElementById("newProductDescription").value})});
+        event.currentTarget.reset();msg.textContent="Product created. It is now available in the managed catalogue.";await loadProductManagement();
+      }catch(e){msg.textContent=e.message;}finally{button.disabled=false;}
+    });
+
     async function loadCampaigns(){
       const box=document.getElementById("campaignList"),msg=document.getElementById("campaignMessage");if(!box)return;box.replaceChildren();
       try{const data=await request("/api/features/admin/campaigns");(data.campaigns||[]).forEach(c=>{const row=document.createElement("div");row.className="inventory-row";const title=document.createElement("strong");title.textContent=c.title+" · "+c.slug;const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary";toggle.textContent=c.active?"Hide":"Publish";toggle.addEventListener("click",async()=>{toggle.disabled=true;try{await request("/api/features/admin/campaigns/"+c.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:!c.active})});await loadCampaigns();}catch(e){msg.textContent=e.message;toggle.disabled=false;}});row.append(title,toggle);box.appendChild(row);});if(!box.children.length)msg.textContent="No campaigns yet.";}catch(e){msg.textContent=e.message;}

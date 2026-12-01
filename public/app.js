@@ -832,6 +832,8 @@ function clearRecentlyViewed() {
 }
 
 // CREATE PRODUCT DETAILS MODAL
+let productModalReturnFocus = null;
+
 function createProductModal() {
   if (document.getElementById("productModal")) return;
 
@@ -851,10 +853,33 @@ function createProductModal() {
     .addEventListener("click", event => {
       if (event.target.id === "productModal") closeProductModal();
     });
+
+  document.getElementById("productModal")
+    .addEventListener("keydown", event => {
+      const modal = document.getElementById("productModal");
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeProductModal();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = [...modal.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
 }
 
 // OPEN PRODUCT DETAILS
 function openProductModal(product) {
+  productModalReturnFocus = document.activeElement;
   createProductModal();
 
   // Record this product in Recently Viewed
@@ -917,6 +942,7 @@ function openProductModal(product) {
 
   document.getElementById("productModal").classList.add("active");
   document.body.classList.add("modal-open");
+  document.getElementById("closeProductModal")?.focus();
 }
 
 // CLOSE PRODUCT DETAILS
@@ -926,6 +952,10 @@ function closeProductModal() {
   if (modal) {
     modal.classList.remove("active");
     document.body.classList.remove("modal-open");
+    if (productModalReturnFocus && typeof productModalReturnFocus.focus === "function") {
+      productModalReturnFocus.focus();
+      productModalReturnFocus = null;
+    }
   }
 }
 

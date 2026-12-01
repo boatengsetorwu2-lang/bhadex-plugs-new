@@ -523,6 +523,16 @@ body {
 @media(max-width:620px){.account-tabs{gap:4px;padding:5px;border-radius:13px;top:4px}.account-tab{flex-direction:column;gap:3px;min-height:55px;padding:7px 3px;font-size:10px}.account-tab span{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.account-tab-panel{animation:none}}
 
+
+/* CUSTOMER ACCOUNT — seven-section bottom navigation */
+.account-bottom-nav{position:fixed!important;left:50%;bottom:0;top:auto!important;transform:translateX(-50%);width:min(100%,1180px);margin:0!important;padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px!important;border:1px solid rgba(255,255,255,.16)!important;border-bottom:0!important;border-radius:18px 18px 0 0!important;background:rgba(12,12,12,.96)!important;box-shadow:0 -10px 35px rgba(0,0,0,.4)!important;z-index:1000;backdrop-filter:blur(22px)}
+.account-bottom-nav .account-tab{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-width:0;min-height:55px;padding:5px 2px;font-size:10px;line-height:1.1}
+.account-bottom-nav .account-tab span{font-size:19px;line-height:1}
+.account-bottom-nav .account-tab small{font-size:clamp(8px,1.8vw,11px);font-weight:700;white-space:nowrap}
+.account-tab-panel{padding-bottom:12px}
+body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+@media(min-width:900px){.account-bottom-nav{bottom:14px!important;border-bottom:1px solid rgba(255,255,255,.16)!important;border-radius:18px!important;width:min(94%,900px)}body{padding-bottom:110px}}
+@media(max-width:380px){.account-bottom-nav{gap:1px!important;padding-left:3px!important;padding-right:3px!important}.account-bottom-nav .account-tab small{font-size:8px}.account-bottom-nav .account-tab span{font-size:17px}}
 </style>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#080808">
@@ -537,17 +547,18 @@ body {
 <main class="dashboard">
 
   <section class="welcome">
-    <h1>Customer Dashboard</h1>
-    <p>Welcome back, <strong id="welcomeName">Customer</strong>.</p>
-    <p>Manage your purchases, profile and account security.</p>
+    <h1>Welcome back, <strong id="welcomeName">Customer</strong>!</h1>
+    <p>Your personal dashboard</p>
   </section>
 
-  <nav class="account-tabs" role="tablist" aria-label="Customer account sections">
-    <button type="button" class="account-tab active" role="tab" aria-selected="true" aria-controls="account-panel-overview" data-account-tab="overview"><span>⌂</span> Overview</button>
-    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-orders" data-account-tab="orders"><span>▣</span> Orders</button>
-    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-rewards" data-account-tab="rewards"><span>✦</span> Rewards</button>
-    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-account" data-account-tab="account"><span>◉</span> Account</button>
-    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-support" data-account-tab="support"><span>✉</span> Support</button>
+  <nav class="account-tabs account-bottom-nav" role="tablist" aria-label="Customer account navigation">
+    <button type="button" class="account-tab active" role="tab" aria-selected="true" aria-controls="account-panel-overview" data-account-tab="overview"><span>⌂</span><small>Home</small></button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-orders" data-account-tab="orders"><span>▣</span><small>My Orders</small></button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-rewards" data-account-tab="rewards"><span>✦</span><small>Rewards</small></button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-wishlist" data-account-tab="wishlist"><span>♡</span><small>Wishlist</small></button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-profile" data-account-tab="profile"><span>◉</span><small>My Profile</small></button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-support" data-account-tab="support"><span>✉</span><small>Support</small></button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-settings" data-account-tab="settings"><span>⚙</span><small>Settings</small></button>
   </nav>
 
   <!-- DASHBOARD STATISTICS -->
@@ -904,7 +915,7 @@ body {
   </section>
 
   <!-- LOGOUT -->
-  <section class="dashboard-card">
+  <section class="dashboard-card" id="logoutSection">
     <h2>Sign Out</h2>
     <p class="muted">Sign out of your customer account.</p>
 
@@ -2105,9 +2116,11 @@ loadCustomerCancellations();
   const groups = {
     overview: ["overview","notifications","deliveryEstimates","subscriptions"],
     orders: ["track","orders","invoices","cancellations"],
-    rewards: ["rewards","referrals","wishlist","reviews"],
-    account: ["settings","notificationSettings","priceAlerts"],
-    support: ["support"]
+    rewards: ["rewards","referrals"],
+    wishlist: ["wishlist"],
+    profile: ["settings"],
+    support: ["reviews","support"],
+    settings: ["notificationSettings","priceAlerts","logoutSection"]
   };
   const tabs = Array.from(document.querySelectorAll("[data-account-tab]"));
   if (!tabs.length) return;
@@ -2133,6 +2146,7 @@ loadCustomerCancellations();
       tab.tabIndex = active ? 0 : -1;
     });
     if (updateHash) history.replaceState(null, "", "#" + key);
+    window.scrollTo({top:0,behavior:"smooth"});
   }
   tabs.forEach((tab,index) => {
     tab.addEventListener("click", () => activate(tab.dataset.accountTab));

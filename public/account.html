@@ -535,6 +535,7 @@ body {
     <a href="#overview">Overview</a>
     <a href="#notifications">Notifications <span id="notificationBadge" class="notification-badge hidden">0</span></a>
     <a href="#deliveryEstimates">Delivery Estimates</a>
+    <a href="#subscriptions">Subscription Expiry</a>
     <a href="#notificationSettings">Email Preferences</a>
     <a href="#priceAlerts">Price Alerts</a>
     <a href="#track">Track Order</a>
@@ -591,12 +592,19 @@ body {
     <p class="muted">Indicative digital-order time windows only. Your latest order status is the most reliable update.</p>
     <div id="deliveryEstimatesList"><p class="muted">Loading estimates...</p></div>
   </section>
+  <section class="dashboard-card" id="subscriptions">
+    <h2>Subscription Expiry &amp; Renewal</h2>
+    <p class="muted">See estimated expiry dates for delivered subscriptions. Dates are calculated from delivery and the package duration.</p>
+    <div id="subscriptionExpiryList"><p class="muted">Loading subscription dates...</p></div>
+    <p class="muted">Renewal reminders are a preference only; automatic renewal and scheduled reminder emails are not enabled.</p>
+  </section>
   <section class="dashboard-card" id="notificationSettings">
     <h2>Notification Preferences</h2>
     <p class="muted">Choose optional product and marketing emails. Essential payment, security and order updates remain enabled.</p>
     <form id="notificationPreferencesForm" class="account-form">
       <label><input type="checkbox" id="productUpdatesPreference"> Product updates and price-change notices</label>
       <label><input type="checkbox" id="marketingEmailsPreference"> Optional store news and promotions</label>
+      <label><input type="checkbox" id="renewalRemindersPreference" checked> Show subscription renewal reminders</label>
       <button type="submit" class="primary-button" id="saveNotificationPreferences">Save Preferences</button>
     </form>
     <p id="notificationPreferencesMessage" class="message" role="status"></p>
@@ -998,13 +1006,35 @@ async function loadDeliveryEstimates(){
     const note=document.createElement("p");note.className="muted";note.textContent=data.disclaimer||"Estimates are indicative only.";box.appendChild(note);
   }catch(error){box.textContent=error.message;}
 }
+async function loadSubscriptionExpiry(){
+  const box=document.getElementById("subscriptionExpiryList");if(!box)return;
+  try{
+    const data=await apiRequest("/api/features/customer/subscriptions");box.replaceChildren();
+    const items=data.subscriptions||[];
+    if(!items.length){box.textContent="Your paid subscriptions will appear here after delivery.";return;}
+    items.forEach(item=>{
+      const row=document.createElement("article");row.className="notification-item";
+      const copy=document.createElement("div");copy.className="notification-copy";
+      const title=document.createElement("strong");title.textContent=item.product+" · "+item.package;
+      const reference=document.createElement("small");reference.textContent="Order: "+item.reference;
+      const status=document.createElement("p");
+      if(item.expiry_status==="AWAITING_DELIVERY")status.textContent="Expiry countdown starts when your order is marked delivered.";
+      else if(item.expiry_status==="DURATION_UNAVAILABLE")status.textContent="Package duration is not available for an expiry estimate.";
+      else if(item.expiry_status==="EXPIRED")status.textContent="Estimated expiry date has passed.";
+      else status.textContent=item.days_remaining+" day(s) remaining"+(item.expiry_status==="EXPIRING_SOON"?" · Expiring soon":"");
+      const date=document.createElement("small");date.textContent=item.estimated_expiry?"Estimated expiry: "+new Date(item.estimated_expiry).toLocaleDateString():"Expiry date pending";
+      copy.append(title,reference,status,date);row.append(copy);box.appendChild(row);
+    });
+    const note=document.createElement("p");note.className="muted";note.textContent=data.disclaimer||"Expiry dates are estimates.";box.appendChild(note);
+  }catch(error){box.textContent=error.message;}
+}
 async function loadNotificationPreferences(){
-  try{const data=await apiRequest("/api/features/customer/notification-preferences");document.getElementById("productUpdatesPreference").checked=!!data.preferences.product_updates;document.getElementById("marketingEmailsPreference").checked=!!data.preferences.marketing_emails;}
+  try{const data=await apiRequest("/api/features/customer/notification-preferences");document.getElementById("productUpdatesPreference").checked=!!data.preferences.product_updates;document.getElementById("marketingEmailsPreference").checked=!!data.preferences.marketing_emails;document.getElementById("renewalRemindersPreference").checked=data.preferences.renewal_reminders!==false;}
   catch(error){document.getElementById("notificationPreferencesMessage").textContent=error.message;}
 }
 document.getElementById("notificationPreferencesForm")?.addEventListener("submit",async event=>{
   event.preventDefault();const button=document.getElementById("saveNotificationPreferences");button.disabled=true;
-  try{await apiRequest("/api/features/customer/notification-preferences",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({product_updates:document.getElementById("productUpdatesPreference").checked,marketing_emails:document.getElementById("marketingEmailsPreference").checked})});document.getElementById("notificationPreferencesMessage").textContent="Preferences saved. Essential order and security updates remain enabled.";}
+  try{await apiRequest("/api/features/customer/notification-preferences",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({product_updates:document.getElementById("productUpdatesPreference").checked,marketing_emails:document.getElementById("marketingEmailsPreference").checked,renewal_reminders:document.getElementById("renewalRemindersPreference").checked})});document.getElementById("notificationPreferencesMessage").textContent="Preferences saved. Essential order and security updates remain enabled.";}
   catch(error){document.getElementById("notificationPreferencesMessage").textContent=error.message;}finally{button.disabled=false;}
 });
 async function loadPriceAlerts(){
@@ -1088,7 +1118,7 @@ async function loadAccount() {
 
     await loadOrders();
     await loadNotifications();
-    await Promise.all([loadDashboardSummary(),loadDeliveryEstimates(),loadNotificationPreferences(),loadPriceAlertProducts(),loadPriceAlerts()]);
+    await Promise.all([loadDashboardSummary(),loadDeliveryEstimates(),loadSubscriptionExpiry(),loadNotificationPreferences(),loadPriceAlertProducts(),loadPriceAlerts()]);
     await loadCustomerReviewOptions();
     await loadRewards();
     await loadReferral();

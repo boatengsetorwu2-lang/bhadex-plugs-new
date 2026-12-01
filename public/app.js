@@ -126,6 +126,12 @@ function renderSearchHistory(){
 const premiumStyles = document.createElement("style");
 
 premiumStyles.textContent = `
+  .price-filter-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .price-filter-controls label{display:flex;flex-direction:column;gap:6px;color:#ddd;font-size:12px}
+  .price-filter-controls input{width:125px;max-width:38vw;background:#151515;color:#fff;border:1px solid #555;border-radius:8px;padding:10px}
+  .price-filter-controls button{background:#242424;color:#fff;border:1px solid #555;border-radius:8px;padding:10px 12px;cursor:pointer}
+  #priceFilterMessage{font-size:11px;margin:7px 0 0}
+  @media(max-width:420px){.price-filter-controls{gap:7px}.price-filter-controls input{width:105px;padding:9px}.price-filter-controls button{padding:9px}}
   .store-extra-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
   .store-extra-controls label{display:flex;align-items:center;gap:8px;color:#ddd;font-size:13px}
   .store-extra-controls select{background:#151515;color:#fff;border:1px solid #555;border-radius:8px;padding:10px;max-width:100%}
@@ -1467,11 +1473,23 @@ function renderProducts() {
     : "";
 
   const uniqueProducts = [...new Map(products.map(product => [String(product.name || "").trim().toLowerCase(), product])).values()];
+  const minInput=document.getElementById("minProductPrice");
+  const maxInput=document.getElementById("maxProductPrice");
+  const minLimit=minInput&&minInput.value.trim()!==""?Number(minInput.value):null;
+  const maxLimit=maxInput&&maxInput.value.trim()!==""?Number(maxInput.value):null;
+  const validMin=minLimit===null||Number.isFinite(minLimit)&&minLimit>=0;
+  const validMax=maxLimit===null||Number.isFinite(maxLimit)&&maxLimit>=0;
+  const rangeValid=validMin&&validMax&&(minLimit===null||maxLimit===null||minLimit<=maxLimit);
   let filteredProducts = uniqueProducts.filter(product => {
     const matchesCategory = activeCategory === "All" || product.category === activeCategory;
     const searchableText = [product.name,product.category,product.description,...product.benefits].join(" ").toLowerCase();
-    return matchesCategory && searchableText.includes(searchTerm);
+    const packagePrices=(product.prices||[]).map(Number).filter(value=>Number.isFinite(value)&&value>0);
+    const lowestPrice=packagePrices.length?Math.min(...packagePrices):Infinity;
+    const matchesPrice=rangeValid&&(minLimit===null||lowestPrice>=minLimit)&&(maxLimit===null||lowestPrice<=maxLimit);
+    return matchesCategory && searchableText.includes(searchTerm) && matchesPrice;
   });
+  const priceMessage=document.getElementById("priceFilterMessage");
+  if(priceMessage)priceMessage.textContent=!rangeValid?"Enter a valid range; minimum cannot exceed maximum.":"Prices are filtered using each product's lowest available package price.";
   const minPrice=product=>Math.min(...(product.prices||[]).map(Number).filter(Number.isFinite));
   const rating=product=>{const matches=productReviews.filter(item=>item.product===product.name);return matches.length?matches.reduce((sum,item)=>sum+Number(item.rating||0),0)/matches.length:0;};
   if(productSortMode==="price-low")filteredProducts.sort((a,b)=>minPrice(a)-minPrice(b));
@@ -1629,6 +1647,14 @@ if (searchInput) {
 }
 const productSort=document.getElementById("productSort");
 if(productSort)productSort.addEventListener("change",()=>{productSortMode=productSort.value;renderProducts();});
+["minProductPrice","maxProductPrice"].forEach(id=>{
+  const input=document.getElementById(id);
+  if(input)input.addEventListener("input",renderProducts);
+});
+document.getElementById("clearPriceFilter")?.addEventListener("click",()=>{
+  ["minProductPrice","maxProductPrice"].forEach(id=>{const input=document.getElementById(id);if(input)input.value="";});
+  renderProducts();
+});
 document.getElementById("clearSearchHistory")?.addEventListener("click",()=>{
   try{localStorage.removeItem(SEARCH_HISTORY_KEY);}catch{}
   renderSearchHistory();

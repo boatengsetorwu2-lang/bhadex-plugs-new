@@ -45,19 +45,19 @@ const fulfillmentStatuses = [
   "CANCELLED"
 ];
 
-function getExpectedAmount(product, packageName) {
-  const prices = PRODUCT_PRICES[product];
+async function getExpectedAmount(product, packageName) {
   const index = PACKAGE_NAMES.indexOf(packageName);
-
-  if (!prices || index === -1 || prices[index] === undefined) {
-    return null;
-  }
-
-  return prices[index] * 100;
+  if (index === -1) return null;
+  const catalog = await pool.query("SELECT prices, active FROM store_products WHERE name=$1 LIMIT 1", [product]);
+  const prices = catalog.rows.length
+    ? (catalog.rows[0].active ? catalog.rows[0].prices : null)
+    : PRODUCT_PRICES[product];
+  if (!Array.isArray(prices) || prices[index] === undefined || !Number.isFinite(Number(prices[index])) || Number(prices[index]) <= 0) return null;
+  return Number(prices[index]) * 100;
 }
 
 async function getExpectedPaymentAmount(metadata) {
-  const baseAmount = getExpectedAmount(metadata.product, metadata.package);
+  const baseAmount = await getExpectedAmount(metadata.product, metadata.package);
   if (baseAmount === null) return null;
 
   let amount = baseAmount;
@@ -2137,15 +2137,18 @@ app.post(
       if (
         !validEmail(typeof email === "string" ? email.trim() : "") ||
         typeof product !== "string" ||
-        !Object.prototype.hasOwnProperty.call(PRODUCT_PRICES, product) ||
-        !Number.isInteger(packageIndex) ||
-        packageIndex < 0 ||
-        packageIndex >= (PRODUCT_PRICES[product]?.length || 0) ||
-        !Number.isInteger(loyaltyPoints) ||
-        loyaltyPoints < 0 ||
+        !Number.isInteger(packageIndex) || packageIndex < 0 ||
+        !Number.isInteger(loyaltyPoints) || loyaltyPoints < 0 ||
         (loyaltyPoints > 0 && (loyaltyPoints < 100 || loyaltyPoints % 100 !== 0))
       ) {
         return res.status(400).json({ error: "Invalid payment details or points amount." });
+      }
+      const catalogResult = await pool.query("SELECT prices,active FROM store_products WHERE name=$1 LIMIT 1",[product]);
+      const livePrices = catalogResult.rows.length
+        ? (catalogResult.rows[0].active ? catalogResult.rows[0].prices : null)
+        : PRODUCT_PRICES[product];
+      if(!Array.isArray(livePrices)||packageIndex>=livePrices.length||!Number.isFinite(Number(livePrices[packageIndex]))||Number(livePrices[packageIndex])<=0){
+        return res.status(400).json({error:"This product or package is not currently available."});
       }
 
       const stockResult = await pool.query(
@@ -2156,7 +2159,7 @@ app.post(
         return res.status(409).json({ error: "This subscription is currently out of stock. Please check back later." });
       }
 
-      const amount = PRODUCT_PRICES[product][packageIndex];
+      const amount = Number(livePrices[packageIndex]);
       const packageName = PACKAGE_NAMES[packageIndex];
       const baseAmountPesewas = amount * 100;
       let finalAmountPesewas = baseAmountPesewas;

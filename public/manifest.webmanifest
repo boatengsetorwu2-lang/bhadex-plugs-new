@@ -1,0 +1,13 @@
+{
+  "name": "BHADEX PLUGS",
+  "short_name": "BHADEX",
+  "description": "Digital access, elevated.",
+  "start_url": "/marketplace.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "icons": [
+    {"src": "/icons/bhadex-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

@@ -16,6 +16,27 @@
 <p class="status-muted">This page checks availability, not payment-provider, email-provider, or third-party subscription services.</p>
 </main>
 <script>
-async function checkStatus(){const app=document.getElementById("appStatus"),db=document.getElementById("dbStatus"),time=document.getElementById("checkedAt");app.textContent="Checking…";db.textContent="Checking…";try{const r=await fetch("/api/features/status",{cache:"no-store"});const d=await r.json();app.textContent=d.application==="operational"?"Operational":"Degraded";db.textContent=d.database==="operational"?"Operational":"Unavailable";db.classList.toggle("down",d.database!=="operational");app.classList.toggle("down",d.application!=="operational");time.textContent="Last checked: "+new Date(d.checkedAt).toLocaleString();}catch(e){app.textContent="Unavailable";db.textContent="Unknown";app.classList.add("down");db.classList.add("down");time.textContent="Could not reach the status service. Try again shortly.";}}
-document.getElementById("refreshStatus").addEventListener("click",checkStatus);checkStatus();
+let statusCheckRunning=false;
+async function checkStatus(){
+ if(statusCheckRunning)return;
+ statusCheckRunning=true;
+ const button=document.getElementById("refreshStatus");
+ const app=document.getElementById("appStatus"),db=document.getElementById("dbStatus"),time=document.getElementById("checkedAt");
+ button.disabled=true;button.textContent="Checking…";app.textContent="Checking…";db.textContent="Checking…";
+ try{
+  const r=await fetch("/api/features/status",{cache:"no-store"});
+  if(!r.ok)throw new Error("Status request failed");
+  const d=await r.json();
+  app.textContent=d.application==="operational"?"Operational":"Degraded";
+  db.textContent=d.database==="operational"?"Operational":"Unavailable";
+  db.classList.toggle("down",d.database!=="operational");app.classList.toggle("down",d.application!=="operational");
+  time.textContent="Last checked: "+new Date(d.checkedAt).toLocaleString()+" · Automatically refreshes every 60 seconds.";
+ }catch(e){
+  app.textContent="Unavailable";db.textContent="Unknown";app.classList.add("down");db.classList.add("down");
+  time.textContent="Could not reach the status service. The page will try again automatically.";
+ }finally{statusCheckRunning=false;button.disabled=false;button.textContent="Refresh status";}
+}
+document.getElementById("refreshStatus").addEventListener("click",checkStatus);
+checkStatus();
+setInterval(checkStatus,60000);
 </script></body></html>

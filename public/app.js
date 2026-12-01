@@ -1568,15 +1568,38 @@ async function loadProductAvailability() {
   }
 }
 
+// LOAD THE MANAGED CATALOGUE BEFORE RENDERING, SO ADMIN PRICE/VISIBILITY CHANGES
+// are reflected in both the storefront and server-side checkout validation.
+async function loadManagedProductCatalogue(){
+  try{
+    const response=await fetch("/api/features/public",{cache:"no-store"});
+    if(!response.ok)throw new Error("Catalogue request failed.");
+    const data=await response.json();
+    if(!Array.isArray(data.products))return;
+    const managed=data.products.filter(p=>p.active!==false).map(p=>({
+      name:String(p.name||""),
+      logo:String(p.logo||""),
+      category:String(p.category||"Other"),
+      prices:Array.isArray(p.prices)?p.prices.map(Number):[],
+      description:String(p.description||""),
+      benefits:Array.isArray(p.benefits)?p.benefits.map(String):[]
+    })).filter(p=>p.name&&p.prices.length&&p.prices.every(v=>Number.isFinite(v)&&v>0));
+    if(managed.length)products.splice(0,products.length,...managed);
+  }catch(error){console.warn("Managed catalogue unavailable; using built-in catalogue:",error.message);}
+}
+
 // INITIALIZE
-renderProducts();
-renderRecentlyViewed();
-initializeSubscriptionCompare();
-initializePersonalizedRecommendations();
-loadProductAvailability();
-loadPublicReviews();
-initializeBhadexCurrency();
-initializeProductQuestions();
+(async()=>{
+  await loadManagedProductCatalogue();
+  renderProducts();
+  renderRecentlyViewed();
+  initializeSubscriptionCompare();
+  await initializePersonalizedRecommendations();
+  await loadProductAvailability();
+  loadPublicReviews();
+  initializeBhadexCurrency();
+  initializeProductQuestions();
+})();
 
 // OPEN A PREVIOUSLY PURCHASED PRODUCT FOR REORDERING
 (function handleReorderLink() {

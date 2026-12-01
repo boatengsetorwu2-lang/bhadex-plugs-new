@@ -388,8 +388,11 @@ async function initializeDatabase() {
       customer_id BIGINT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
       product_updates BOOLEAN NOT NULL DEFAULT FALSE,
       marketing_emails BOOLEAN NOT NULL DEFAULT FALSE,
+      renewal_reminders BOOLEAN NOT NULL DEFAULT TRUE,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE customer_notification_preferences
+      ADD COLUMN IF NOT EXISTS renewal_reminders BOOLEAN NOT NULL DEFAULT TRUE;
     CREATE TABLE IF NOT EXISTS product_price_alerts (
       id BIGSERIAL PRIMARY KEY,
       customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,

@@ -1522,3 +1522,27 @@ footer { border-color:rgba(255,255,255,.12) !important; }
   #productGrid .product-name { font-size:13px !important; }
   #productGrid .details-btn,#productGrid .wishlist-btn,#productGrid .buy-btn { font-size:9px !important; }
 }
+
+
+/* FINAL MOBILE MARKETPLACE GRID OVERRIDE */
+@media screen and (max-width: 750px) {
+  body .marketplace main#unused { display:block; }
+  body .marketplace #productGrid.product-grid {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:12px !important;
+    width:100% !important;
+  }
+  body .marketplace #productGrid.product-grid > .product-card {
+    width:100% !important;
+    max-width:none !important;
+    min-width:0 !important;
+    padding:9px !important;
+    margin:0 !important;
+    box-sizing:border-box !important;
+  }
+}
+@media screen and (max-width: 360px) {
+  body .marketplace #productGrid.product-grid { gap:7px !important; }
+  body .marketplace #productGrid.product-grid > .product-card { padding:7px !important; }
+}

@@ -685,6 +685,7 @@
         <div id="inventoryAlerts" class="inventory-alerts" aria-live="polite"></div>
         <div id="inventoryList" class="inventory-list"></div>
       </section>
+      <section class="panel" id="productManagementPanel"><h2>Product Management Centre</h2><p class="muted">Set visibility, availability and package prices in GHS.</p><p id="productManagementMessage" class="message">Loading products...</p><div id="productManagementList" class="inventory-list"></div></section>
 
       <!-- LIVE CUSTOMER CHAT -->
       <section class="panel">
@@ -844,6 +845,7 @@
           </div>
         </div>
 
+        <input id="customerSearchInput" type="search" placeholder="Search customer name or email..." aria-label="Search customers" style="width:100%;margin:10px 0;">
         <p id="customersMessage" class="message">Loading customers...</p>
         <div class="table-wrap">
           <table class="customer-table">
@@ -902,6 +904,7 @@
             <tbody id="ordersTable"></tbody>
           </table>
         </div>
+        <h3 style="margin-top:24px;">Order Kanban Board</h3><p class="muted">Move paid orders between delivery stages using the existing status workflow.</p><div id="ordersKanban" class="orders-kanban"></div>
       </section>
 
 
@@ -932,8 +935,12 @@
             <h3>Security Overview</h3><p id="securitySummary" class="muted">Security information loads after login.</p>
             <div id="securityEvents" class="inventory-list"></div>
             <button type="button" class="secondary" id="refreshSecurity">Refresh Security</button>
+          <div class="feature-tool"><h3>Database Health & Backup Check</h3><p id="databaseHealthMessage" class="muted">Health status loads after login.</p><button type="button" class="secondary" id="refreshDatabaseHealth">Check Database</button></div>
           </div>
         </div>
+        
+        <h3>Promotional Landing Pages</h3><p class="muted">Create text-based campaigns for the public promotions page.</p>
+        <form id="campaignForm" class="feature-tool-grid"><input id="campaignSlug" maxlength="100" placeholder="URL slug e.g. creator-week" required><input id="campaignTitle" maxlength="140" placeholder="Campaign title" required><input id="campaignSummary" maxlength="500" placeholder="Short summary" required><textarea id="campaignBody" maxlength="3000" rows="3" placeholder="Campaign details"></textarea><input id="campaignCta" maxlength="60" placeholder="Button label" value="Explore Marketplace"><select id="campaignActive"><option value="true">Publish now</option><option value="false">Save hidden</option></select><button class="secondary" type="submit">Create Campaign</button></form><p id="campaignMessage" class="message"></p><div id="campaignList" class="inventory-list"></div>
         <h3>Cancellation Requests</h3><p id="cancellationAdminMessage" class="muted">Loading requests...</p><div id="adminCancellationList" class="inventory-list"></div>
         <h3>Back-in-Stock Signups</h3><p id="stockAdminMessage" class="muted">Loading signups...</p><div id="adminStockList" class="inventory-list"></div>
         <h3>Product Questions</h3><p id="questionsAdminMessage" class="muted">Loading questions...</p><div id="adminQuestionsList" class="inventory-list"></div>
@@ -1013,8 +1020,8 @@
         { name: "Orders & Customers", match: /order|customer|abandoned/i },
         { name: "Store Management", match: /product|inventory|coupon|gift card|refund/i },
         { name: "Customer Service", match: /chat|support|review|ticket/i },
-        { name: "Marketing", match: /announcement|newsletter|referral/i },
-        { name: "Reports & Administration", match: /analytic|activity|security/i }
+        { name: "Marketing", match: /announcement|newsletter|referral|promotional/i },
+        { name: "Reports & Administration", match: /analytic|activity|security|database/i }
       ];
 
       const groups = new Map(categories.map(category => [category.name, []]));
@@ -1454,6 +1461,21 @@
       }catch(e){message.textContent=e.message;message.className="message";}
     });
     // LOGIN
+
+    async function loadProductManagement(){
+      const box=document.getElementById("productManagementList"),msg=document.getElementById("productManagementMessage");box.replaceChildren();
+      try{const data=await request("/api/features/admin/products");msg.textContent=(data.products||[]).length+" product(s).";
+        (data.products||[]).forEach(p=>{const row=document.createElement("article");row.className="feature-tool";const title=document.createElement("strong");title.textContent=p.name+" · "+p.category;const active=document.createElement("select");active.add(new Option("Visible","true"));active.add(new Option("Hidden","false"));active.value=String(!!p.active);const availability=document.createElement("select");["AVAILABLE","LIMITED","UNAVAILABLE"].forEach(v=>availability.add(new Option(v,v)));availability.value=p.availability||"AVAILABLE";const prices=document.createElement("input");prices.type="text";prices.value=Array.isArray(p.prices)?p.prices.join(", "):"";prices.placeholder="GHS prices separated by commas";const save=document.createElement("button");save.type="button";save.className="secondary";save.textContent="Save Product";save.addEventListener("click",async()=>{save.disabled=true;try{const nums=prices.value.split(",").map(x=>Number(x.trim()));if(!nums.length||nums.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Enter valid comma-separated GHS prices.");await request("/api/features/admin/products/"+encodeURIComponent(p.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:active.value==="true",availability:availability.value,prices:nums})});msg.textContent=p.name+" saved.";await loadProductManagement();}catch(e){msg.textContent=e.message;save.disabled=false;}});row.append(title,active,availability,prices,save);box.appendChild(row);});
+      }catch(e){msg.textContent=e.message;}
+    }
+    async function loadCampaigns(){
+      const box=document.getElementById("campaignList"),msg=document.getElementById("campaignMessage");if(!box)return;box.replaceChildren();
+      try{const data=await request("/api/features/admin/campaigns");(data.campaigns||[]).forEach(c=>{const row=document.createElement("div");row.className="inventory-row";const title=document.createElement("strong");title.textContent=c.title+" · "+c.slug;const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary";toggle.textContent=c.active?"Hide":"Publish";toggle.addEventListener("click",async()=>{toggle.disabled=true;try{await request("/api/features/admin/campaigns/"+c.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:!c.active})});await loadCampaigns();}catch(e){msg.textContent=e.message;toggle.disabled=false;}});row.append(title,toggle);box.appendChild(row);});if(!box.children.length)msg.textContent="No campaigns yet.";}catch(e){msg.textContent=e.message;}
+    }
+    document.getElementById("campaignForm")?.addEventListener("submit",async event=>{event.preventDefault();const msg=document.getElementById("campaignMessage"),button=event.currentTarget.querySelector("button");button.disabled=true;try{await request("/api/features/admin/campaigns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:document.getElementById("campaignSlug").value,title:document.getElementById("campaignTitle").value,summary:document.getElementById("campaignSummary").value,body:document.getElementById("campaignBody").value,cta_label:document.getElementById("campaignCta").value,active:document.getElementById("campaignActive").value==="true"})});event.currentTarget.reset();document.getElementById("campaignCta").value="Explore Marketplace";msg.textContent="Campaign saved.";await loadCampaigns();}catch(e){msg.textContent=e.message;}finally{button.disabled=false;}});
+    async function loadDatabaseHealth(){const msg=document.getElementById("databaseHealthMessage");try{const d=await request("/api/features/admin/database-health");msg.textContent="Database connection healthy · "+new Date(d.checkedAt).toLocaleString()+" · "+d.counts.orders+" orders, "+d.counts.customers+" customers, "+d.counts.products+" products. "+d.backupStatus;}catch(e){msg.textContent="Database check unavailable: "+e.message;}}
+    document.getElementById("refreshDatabaseHealth")?.addEventListener("click",loadDatabaseHealth);
+
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();
 
@@ -1484,6 +1506,7 @@
         await loadAdminActivity();
         await loadCustomers();
         await loadInventory();
+        await Promise.all([loadProductManagement(),loadCampaigns(),loadDatabaseHealth()]);
         await loadAdminReferrals();
         await loadAbandonedCheckouts();
         await loadCoupons();
@@ -1808,872 +1831,22 @@
     document.getElementById("refreshCheckoutsBtn").addEventListener("click", loadAbandonedCheckouts);
 
     // CUSTOMER MANAGEMENT: summaries from the latest 200 returned orders
-    async function loadCustomers() {
-      const message = document.getElementById("customersMessage");
-      const table = document.getElementById("customersTable");
-      table.replaceChildren();
-      message.textContent = "Loading customers...";
-
-      try {
-        const data = await request("/api/admin/orders");
-        const orders = data.orders || [];
-        const customers = new Map();
-
-        orders.forEach((order) => {
-          const email = String(order.customer_email || "").trim();
-          if (!email) return;
-
-          const key = email.toLowerCase();
-          if (!customers.has(key)) {
-            customers.set(key, {
-              email,
-              orderCount: 0,
-              totalPaid: 0
-            });
-          }
-
-          const customer = customers.get(key);
-          customer.orderCount += 1;
-
-          if (String(order.status || "").toUpperCase() === "PAID") {
-            customer.totalPaid += Number(order.amount || 0);
-          }
-        });
-
-        const customerList = Array.from(customers.values())
-          .sort((a, b) => b.orderCount - a.orderCount);
-
-        const orderCount = customerList.reduce(
-          (total, customer) => total + customer.orderCount, 0
-        );
-        const paidSpend = customerList.reduce(
-          (total, customer) => total + customer.totalPaid, 0
-        );
-
-        document.getElementById("customerTotal").textContent = customerList.length;
-        document.getElementById("customerOrderTotal").textContent = orderCount;
-        document.getElementById("customerSpendTotal").textContent = money(paidSpend);
-
-        if (customerList.length === 0) {
-          message.textContent = "No customer records found yet.";
-          return;
-        }
-
-        message.textContent =
-          customerList.length + " customer(s) found in the latest " +
-          orders.length + " returned order(s).";
-
-        customerList.forEach((customer) => {
-          const row = document.createElement("tr");
-
-          const emailCell = document.createElement("td");
-          emailCell.textContent = customer.email;
-          row.appendChild(emailCell);
-
-          const countCell = document.createElement("td");
-          countCell.textContent = customer.orderCount;
-          row.appendChild(countCell);
-
-          const spendCell = document.createElement("td");
-          spendCell.textContent = money(customer.totalPaid);
-          row.appendChild(spendCell);
-
-          const actionCell = document.createElement("td");
-          const viewButton = document.createElement("button");
-          viewButton.type = "button";
-          viewButton.className = "secondary";
-          viewButton.textContent = "View Orders";
-
-          viewButton.addEventListener("click", async () => {
-            document.getElementById("searchInput").value = customer.email;
-            document.getElementById("statusFilter").value = "";
-            await loadOrders();
-            document.getElementById("searchInput").scrollIntoView({
-              behavior: "smooth",
-              block: "center"
-            });
-          });
-
-          actionCell.appendChild(viewButton);
-          row.appendChild(actionCell);
-          table.appendChild(row);
-        });
-      } catch (error) {
-        if (error.message !== "Session expired") {
-          message.textContent = "Could not load customers: " + error.message;
-        }
-      }
+    async function loadCustomers(){
+      const message=document.getElementById("customersMessage"),table=document.getElementById("customersTable");table.replaceChildren();message.textContent="Searching customers...";
+      try{const q=document.getElementById("customerSearchInput").value.trim();const data=await request("/api/features/admin/customers"+(q?"?q="+encodeURIComponent(q):""));const customers=data.customers||[];
+        document.getElementById("customerTotal").textContent=customers.length;document.getElementById("customerOrderTotal").textContent=customers.reduce((n,c)=>n+Number(c.order_count||0),0);document.getElementById("customerSpendTotal").textContent=money(customers.reduce((n,c)=>n+Number(c.total_paid||0),0));
+        if(!customers.length){message.textContent="No matching customer accounts.";return;}message.textContent=customers.length+" customer record(s) shown (maximum 500).";
+        customers.forEach(c=>{const row=document.createElement("tr");[c.email,c.order_count,money(c.total_paid)].forEach(v=>{const td=document.createElement("td");td.textContent=String(v??"—");row.appendChild(td);});const td=document.createElement("td"),btn=document.createElement("button");btn.type="button";btn.className="secondary";btn.textContent="View Orders";btn.addEventListener("click",async()=>{document.getElementById("searchInput").value=c.email;document.getElementById("statusFilter").value="";await loadOrders();document.getElementById("searchInput").scrollIntoView({behavior:"smooth",block:"center"});});td.appendChild(btn);row.appendChild(td);table.appendChild(row);});
+      }catch(error){message.textContent="Could not load customers: "+error.message;}
     }
+    document.getElementById("customerSearchInput").addEventListener("input",()=>{clearTimeout(window.customerSearchDelay);window.customerSearchDelay=setTimeout(loadCustomers,250);});
 
-    // COUPON MANAGEMENT
-    async function loadCoupons() {
-      const message = document.getElementById("couponsMessage");
-      const list = document.getElementById("couponsList");
-      list.replaceChildren();
-      message.textContent = "Loading coupons...";
-      try {
-        const data = await request("/api/features/admin/coupons");
-        const coupons = data.coupons || [];
-        if (!coupons.length) {
-          message.textContent = "No coupons created yet.";
-          return;
-        }
-        message.textContent = coupons.length + " coupon(s) found.";
-        coupons.forEach(coupon => {
-          const row = document.createElement("div");
-          row.className = "inventory-row";
-          const info = document.createElement("div");
-          const name = document.createElement("div");
-          name.className = "inventory-product";
-          name.textContent = coupon.code + " · " + coupon.discount_percent + "% off";
-          const detail = document.createElement("span");
-          detail.className = "inventory-state";
-          const limit = coupon.max_uses == null ? "Unlimited uses" : Number(coupon.uses) + " / " + Number(coupon.max_uses) + " uses";
-          const expiry = coupon.expires_at ? "Expires " + formatDate(coupon.expires_at) : "No expiry";
-          detail.textContent = limit + " · " + expiry;
-          const status = document.createElement("span");
-          status.className = "inventory-state " + (coupon.active ? "available" : "unavailable");
-          status.textContent = coupon.active ? "Active" : "Inactive";
-          info.append(name, detail, status);
-
-          const toggle = document.createElement("button");
-          toggle.type = "button";
-          toggle.className = coupon.active ? "secondary" : "primary";
-          toggle.textContent = coupon.active ? "Deactivate" : "Activate";
-          toggle.addEventListener("click", async () => {
-            toggle.disabled = true;
-            toggle.textContent = "Saving...";
-            try {
-              await request("/api/features/admin/coupons/" + encodeURIComponent(coupon.id), {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ active: !coupon.active })
-              });
-              await loadCoupons();
-            } catch (error) {
-              message.textContent = "Could not update coupon: " + error.message;
-              toggle.disabled = false;
-              toggle.textContent = coupon.active ? "Deactivate" : "Activate";
-            }
-          });
-          row.append(info, toggle);
-          list.appendChild(row);
-        });
-      } catch (error) {
-        if (error.message !== "Session expired") message.textContent = "Could not load coupons: " + error.message;
-      }
+    async function renderOrdersKanban(orders){
+      const board=document.getElementById("ordersKanban");if(!board)return;board.replaceChildren();
+      ["PENDING","PROCESSING","DELIVERED"].forEach(stage=>{const column=document.createElement("section");column.className="kanban-column";const heading=document.createElement("h4");heading.textContent=stage+" · "+orders.filter(o=>(o.fulfillment_status||"PENDING")===stage).length;column.appendChild(heading);
+        orders.filter(o=>(o.fulfillment_status||"PENDING")===stage).forEach(order=>{const card=document.createElement("article");card.className="kanban-card";const title=document.createElement("strong");title.textContent=order.product+" · "+order.package;const email=document.createElement("small");email.textContent=order.customer_email||"Customer";const ref=document.createElement("small");ref.textContent=order.reference;const select=document.createElement("select");["PENDING","PROCESSING","DELIVERED","CANCELLED"].forEach(v=>select.add(new Option(v,v)));select.value=order.fulfillment_status||"PENDING";const save=document.createElement("button");save.type="button";save.className="secondary";save.textContent="Update";save.addEventListener("click",async()=>{save.disabled=true;try{await request("/api/admin/orders/"+encodeURIComponent(order.reference)+"/status",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fulfillmentStatus:select.value})});await loadOrders();}catch(e){ordersMessage.textContent=e.message;save.disabled=false;}});card.append(title,email,ref,select,save);column.appendChild(card);});
+        if(!column.querySelector(".kanban-card")){const empty=document.createElement("p");empty.className="muted";empty.textContent="No orders";column.appendChild(empty);}board.appendChild(column);});
     }
-
-    document.getElementById("couponForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const message = document.getElementById("couponsMessage");
-      const button = event.currentTarget.querySelector('button[type="submit"]');
-      button.disabled = true;
-      button.textContent = "Creating...";
-      try {
-        const expiresInput = document.getElementById("couponExpiryInput").value;
-        await request("/api/features/admin/coupons", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            code: document.getElementById("couponCodeInput").value,
-            discountPercent: Number(document.getElementById("couponDiscountInput").value),
-            maxUses: document.getElementById("couponMaxUsesInput").value || null,
-            expiresAt: expiresInput ? new Date(expiresInput).toISOString() : null
-          })
-        });
-        event.currentTarget.reset();
-        message.textContent = "Coupon created successfully.";
-        await loadCoupons();
-      } catch (error) {
-        message.textContent = "Could not create coupon: " + error.message;
-      } finally {
-        button.disabled = false;
-        button.textContent = "Create Coupon";
-      }
-    });
-
-    // TEST GIFT CARD MANAGEMENT
-    async function loadGiftCards() {
-      const message = document.getElementById("giftCardsMessage");
-      const list = document.getElementById("giftCardsList");
-      list.replaceChildren();
-      message.textContent = "Loading test gift cards...";
-      try {
-        const data = await request("/api/features/admin/gift-cards");
-        const cards = data.giftCards || [];
-        if (!cards.length) {
-          message.textContent = "No test gift cards created yet.";
-          return;
-        }
-        message.textContent = cards.length + " test card(s). All cards are inactive and not redeemable.";
-        cards.forEach(card => {
-          const row = document.createElement("div");
-          row.className = "inventory-row";
-          const info = document.createElement("div");
-          const code = document.createElement("div");
-          code.className = "inventory-product";
-          code.textContent = card.code;
-          const detail = document.createElement("span");
-          detail.className = "inventory-state";
-          detail.textContent = "Test value: " + money(card.value) + " · Test balance: " + money(card.balance);
-          const status = document.createElement("span");
-          status.className = "inventory-state unavailable";
-          status.textContent = "TEST ONLY · INACTIVE";
-          info.append(code, detail, status);
-          const copy = document.createElement("button");
-          copy.type = "button";
-          copy.className = "secondary";
-          copy.textContent = "Copy Code";
-          copy.addEventListener("click", () => copyText(card.code, copy));
-          row.append(info, copy);
-          list.appendChild(row);
-        });
-      } catch (error) {
-        if (error.message !== "Session expired") message.textContent = "Could not load test gift cards: " + error.message;
-      }
-    }
-
-    document.getElementById("giftCardForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const button = form.querySelector('button[type="submit"]');
-      const message = document.getElementById("giftCardsMessage");
-      button.disabled = true;
-      button.textContent = "Generating...";
-      try {
-        const result = await request("/api/features/admin/gift-cards", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ value: Number(document.getElementById("giftCardValue").value) })
-        });
-        form.reset();
-        message.textContent = "Test card created: " + result.giftCard.code + ". It is inactive and cannot be redeemed.";
-        await loadGiftCards();
-      } catch (error) {
-        message.textContent = "Could not create test gift card: " + error.message;
-      } finally {
-        button.disabled = false;
-        button.textContent = "Generate Test Gift Card";
-      }
-    });
-
-    // LIVE CUSTOMER CHAT MANAGEMENT
-    let selectedAdminChatId = null;
-    let adminChatPollingStarted = false;
-
-    async function loadAdminChat() {
-      const list = document.getElementById("adminChatConversations");
-      const message = document.getElementById("adminChatMessage");
-      if (!list) return;
-      try {
-        const data = await request("/api/features/admin/chat/conversations");
-        const conversations = Array.isArray(data.conversations) ? data.conversations : [];
-        list.replaceChildren();
-        if (!conversations.length) {
-          const empty = document.createElement("p");
-          empty.className = "muted";
-          empty.textContent = "No live chat conversations yet.";
-          list.appendChild(empty);
-        }
-        conversations.forEach(conversation => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "secondary";
-          button.style.textAlign = "left";
-          button.style.padding = "12px";
-          const unread = Number(conversation.unread_count) || 0;
-          button.textContent = (conversation.customer_name || conversation.customer_email) +
-            (unread ? " · " + unread + " unread" : "") +
-            (conversation.last_message ? " — " + String(conversation.last_message).slice(0, 75) : "");
-          if (String(selectedAdminChatId) === String(conversation.id)) button.style.borderColor = "var(--accent)";
-          button.addEventListener("click", () => {
-            selectedAdminChatId = conversation.id;
-            loadAdminChatThread();
-            loadAdminChat();
-          });
-          list.appendChild(button);
-        });
-        message.textContent = conversations.length + " conversation(s).";
-        message.className = "message";
-        if (!adminChatPollingStarted) {
-          adminChatPollingStarted = true;
-          window.setInterval(async () => {
-            await loadAdminChat();
-            if (selectedAdminChatId) await loadAdminChatThread();
-          }, 10000);
-        }
-      } catch (error) {
-        message.textContent = error.message || "Unable to load chat conversations.";
-      }
-    }
-
-    async function loadAdminChatThread() {
-      const thread = document.getElementById("adminChatThread");
-      const input = document.getElementById("adminChatInput");
-      const send = document.getElementById("adminChatSend");
-      if (!selectedAdminChatId) return;
-      try {
-        const data = await request("/api/features/admin/chat/" + encodeURIComponent(selectedAdminChatId));
-        const messages = Array.isArray(data.messages) ? data.messages : [];
-        thread.replaceChildren();
-        if (!messages.length) {
-          const empty = document.createElement("p");
-          empty.className = "muted";
-          empty.textContent = "No messages in this conversation yet.";
-          thread.appendChild(empty);
-        }
-        messages.forEach(item => {
-          const bubble = document.createElement("div");
-          bubble.style.maxWidth = "90%";
-          bubble.style.justifySelf = item.sender === "ADMIN" ? "end" : "start";
-          bubble.style.padding = "10px 12px";
-          bubble.style.borderRadius = "9px";
-          bubble.style.background = item.sender === "ADMIN" ? "rgba(215,25,32,.16)" : "rgba(255,255,255,.07)";
-          const who = document.createElement("strong");
-          who.textContent = item.sender === "ADMIN" ? "You (Support)" : "Customer";
-          const body = document.createElement("p");
-          body.style.whiteSpace = "pre-wrap";
-          body.style.margin = "5px 0";
-          body.textContent = item.message;
-          const time = document.createElement("small");
-          time.className = "muted";
-          time.textContent = item.created_at ? formatDate(item.created_at) : "";
-          bubble.append(who, body, time);
-          thread.appendChild(bubble);
-        });
-        thread.scrollTop = thread.scrollHeight;
-        input.disabled = false;
-        send.disabled = false;
-      } catch (error) {
-        thread.textContent = error.message || "Unable to load this chat.";
-      }
-    }
-
-    document.getElementById("adminChatForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      if (!selectedAdminChatId) return;
-      const input = document.getElementById("adminChatInput");
-      const send = document.getElementById("adminChatSend");
-      const message = input.value.trim();
-      if (!message) return;
-      send.disabled = true;
-      send.textContent = "Sending...";
-      try {
-        await request("/api/features/admin/chat/" + encodeURIComponent(selectedAdminChatId), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message })
-        });
-        input.value = "";
-        await loadAdminChatThread();
-        await loadAdminChat();
-      } catch (error) {
-        document.getElementById("adminChatMessage").textContent = error.message || "Unable to send reply.";
-      } finally {
-        send.disabled = false;
-        send.textContent = "Send Reply";
-      }
-    });
-
-    // CUSTOMER SUPPORT TICKET MANAGEMENT
-    async function loadAdminSupport() {
-      const container = document.getElementById("adminSupportList");
-      const message = document.getElementById("adminSupportMessage");
-      container.replaceChildren();
-      message.textContent = "Loading support tickets...";
-      try {
-        const data = await request("/api/features/admin/support");
-        const tickets = Array.isArray(data.tickets) ? data.tickets : [];
-        if (!tickets.length) {
-          message.textContent = "No support tickets have been submitted yet.";
-          return;
-        }
-        message.textContent = tickets.length + " support ticket(s) found.";
-        tickets.forEach(ticket => {
-          const card = document.createElement("article");
-          card.className = "notification-item";
-          card.style.marginBottom = "14px";
-
-          const title = document.createElement("strong");
-          title.textContent = (ticket.ticket_reference || ("Ticket #" + ticket.id)) + " · " + (ticket.subject || "Support request");
-          const meta = document.createElement("p");
-          meta.className = "muted";
-          meta.textContent = (ticket.customer_email || "Customer") +
-            " · Submitted: " + formatDate(ticket.created_at) +
-            (ticket.order_reference ? " · Order: " + ticket.order_reference : "");
-          const body = document.createElement("p");
-          body.style.whiteSpace = "pre-wrap";
-          body.style.margin = "10px 0";
-          body.textContent = ticket.message || "";
-          card.append(title, meta, body);
-
-          const controls = document.createElement("div");
-          controls.style.display = "grid";
-          controls.style.gridTemplateColumns = "repeat(auto-fit,minmax(150px,1fr))";
-          controls.style.gap = "9px";
-          controls.style.marginTop = "12px";
-
-          const priority = document.createElement("select");
-          ["LOW", "NORMAL", "HIGH"].forEach(value => {
-            const option = document.createElement("option");
-            option.value = value;
-            option.textContent = "Priority: " + value;
-            priority.appendChild(option);
-          });
-          priority.value = ticket.priority || "NORMAL";
-
-          const status = document.createElement("select");
-          [["OPEN","Open"],["IN_PROGRESS","In Progress"],["RESOLVED","Resolved"],["CLOSED","Closed"]].forEach(([value,label]) => {
-            const option = document.createElement("option");
-            option.value = value;
-            option.textContent = "Status: " + label;
-            status.appendChild(option);
-          });
-          status.value = ticket.status || "OPEN";
-
-          const reply = document.createElement("textarea");
-          reply.rows = 3;
-          reply.maxLength = 3000;
-          reply.placeholder = "Write a reply for the customer...";
-          reply.value = ticket.admin_reply || "";
-          reply.style.gridColumn = "1 / -1";
-          reply.style.width = "100%";
-          reply.style.padding = "12px";
-          reply.style.borderRadius = "7px";
-          reply.style.background = "#090909";
-          reply.style.color = "white";
-          reply.style.border = "1px solid var(--border)";
-
-          const saveFeedback = document.createElement("p");
-          saveFeedback.className = "message";
-          saveFeedback.setAttribute("aria-live", "polite");
-          saveFeedback.style.gridColumn = "1 / -1";
-          saveFeedback.style.fontWeight = "600";
-
-          const save = document.createElement("button");
-          save.type = "button";
-          save.className = "primary";
-          save.textContent = "Save & Send Reply";
-          save.addEventListener("click", async () => {
-            save.disabled = true;
-            save.textContent = "Saving...";
-            try {
-              const result = await request("/api/features/admin/support/" + encodeURIComponent(ticket.id), {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  status: status.value,
-                  priority: priority.value,
-                  reply: reply.value
-                })
-              });
-              const replyWasEntered = Boolean(reply.value.trim());
-              saveFeedback.textContent = "Ticket updated. " +
-                (result.emailSent ? "A reply notification email was sent. " :
-                  (replyWasEntered ? "The reply is saved, but the notification email was not sent. " :
-                    "The customer can see the update in their account. ")) +
-                (result.emailMessage || "No email diagnostic was returned by the server.");
-              save.disabled = false;
-              save.textContent = "Saved";
-              ticket.admin_reply = reply.value;
-              if (typeof result.emailSent === "undefined") {
-                saveFeedback.textContent = "Ticket updated. Email status was not returned by the server.";
-              }
-            } catch (error) {
-              message.textContent = "Could not update ticket: " + error.message;
-              save.disabled = false;
-              save.textContent = "Save & Send Reply";
-            }
-          });
-
-          controls.append(priority, status, reply, save, saveFeedback);
-          card.appendChild(controls);
-          container.appendChild(card);
-        });
-      } catch (error) {
-        if (error.message !== "Session expired") message.textContent = "Could not load support tickets: " + error.message;
-      }
-    }
-
-
-    // WEBSITE ANNOUNCEMENTS
-    function resetAnnouncementForm() {
-      document.getElementById("announcementForm").reset();
-      document.getElementById("announcementEditId").value = "";
-      document.getElementById("announcementActiveInput").checked = true;
-      document.getElementById("announcementSubmitBtn").textContent = "Publish Announcement";
-      document.getElementById("announcementCancelBtn").classList.add("hidden");
-    }
-
-
-    // NEWSLETTER SUBSCRIBER MANAGEMENT
-    let newsletterSubscribers = [];
-
-    async function loadNewsletterSubscribers() {
-      const message = document.getElementById("newsletterAdminMessage");
-      const list = document.getElementById("newsletterSubscribersList");
-      list.replaceChildren();
-      message.textContent = "Loading newsletter subscribers...";
-      try {
-        const data = await request("/api/features/admin/newsletter");
-        newsletterSubscribers = Array.isArray(data.subscribers) ? data.subscribers : [];
-        if (!newsletterSubscribers.length) {
-          message.textContent = "No active newsletter subscribers yet.";
-          return;
-        }
-        message.textContent = newsletterSubscribers.length + " active subscriber(s).";
-        newsletterSubscribers.forEach(subscriber => {
-          const row = document.createElement("div");
-          row.className = "inventory-row";
-          const info = document.createElement("div");
-          const email = document.createElement("div");
-          email.className = "inventory-product";
-          email.textContent = subscriber.email;
-          const date = document.createElement("span");
-          date.className = "inventory-state";
-          date.textContent = "Subscribed " + formatDate(subscriber.created_at);
-          info.append(email, date);
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.className = "secondary";
-          remove.textContent = "Remove";
-          remove.addEventListener("click", async () => {
-            if (!confirm("Remove " + subscriber.email + " from the active newsletter list?")) return;
-            remove.disabled = true;
-            remove.textContent = "Removing...";
-            try {
-              await request("/api/features/admin/newsletter/" + encodeURIComponent(subscriber.id), { method: "DELETE" });
-              await loadNewsletterSubscribers();
-            } catch (error) {
-              message.textContent = "Could not remove subscriber: " + error.message;
-              remove.disabled = false;
-              remove.textContent = "Remove";
-            }
-          });
-          row.append(info, remove);
-          list.appendChild(row);
-        });
-      } catch (error) {
-        if (error.message !== "Session expired") message.textContent = "Could not load subscribers: " + error.message;
-      }
-    }
-
-    document.getElementById("refreshNewsletterBtn").addEventListener("click", loadNewsletterSubscribers);
-    document.getElementById("exportNewsletterBtn").addEventListener("click", () => {
-      if (!newsletterSubscribers.length) {
-        document.getElementById("newsletterAdminMessage").textContent = "There are no subscribers to export.";
-        return;
-      }
-      const rows = [["Email", "Subscribed At"], ...newsletterSubscribers.map(item => [item.email, item.created_at])];
-      const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "bhadex-newsletter-subscribers.csv";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    });
-
-    async function loadAnnouncements() {
-      const message = document.getElementById("announcementsMessage");
-      const list = document.getElementById("announcementsList");
-      list.replaceChildren();
-      message.textContent = "Loading announcements...";
-      try {
-        const data = await request("/api/features/admin/announcements");
-        const items = data.announcements || [];
-        if (!items.length) {
-          message.textContent = "No announcements created yet.";
-          return;
-        }
-        message.textContent = items.length + " announcement(s).";
-        items.forEach(item => {
-          const row = document.createElement("div");
-          row.className = "inventory-row";
-          const info = document.createElement("div");
-          const title = document.createElement("div");
-          title.className = "inventory-product";
-          title.textContent = item.message;
-          const detail = document.createElement("span");
-          detail.className = "inventory-state";
-          detail.textContent = (item.link_url ? "Includes a link · " : "No link · ") + formatDate(item.created_at);
-          const status = document.createElement("span");
-          status.className = "inventory-state " + (item.active ? "available" : "unavailable");
-          status.textContent = item.active ? "Published" : "Hidden";
-          info.append(title, detail, status);
-
-          const actions = document.createElement("div");
-          actions.style.display = "flex";
-          actions.style.flexWrap = "wrap";
-          actions.style.gap = "8px";
-          const edit = document.createElement("button");
-          edit.type = "button";
-          edit.className = "secondary";
-          edit.textContent = "Edit";
-          edit.addEventListener("click", () => {
-            document.getElementById("announcementEditId").value = item.id;
-            document.getElementById("announcementMessageInput").value = item.message;
-            document.getElementById("announcementLinkInput").value = item.link_url || "";
-            document.getElementById("announcementActiveInput").checked = Boolean(item.active);
-            document.getElementById("announcementSubmitBtn").textContent = "Save Changes";
-            document.getElementById("announcementCancelBtn").classList.remove("hidden");
-            document.getElementById("announcementMessageInput").focus();
-            document.getElementById("announcementForm").scrollIntoView({ behavior: "smooth", block: "center" });
-          });
-          const toggle = document.createElement("button");
-          toggle.type = "button";
-          toggle.className = item.active ? "secondary" : "primary";
-          toggle.textContent = item.active ? "Hide" : "Publish";
-          toggle.addEventListener("click", async () => {
-            toggle.disabled = true;
-            try {
-              await request("/api/features/admin/announcements/" + encodeURIComponent(item.id), {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ active: !item.active })
-              });
-              await loadAnnouncements();
-            } catch (error) {
-              message.textContent = "Could not update announcement: " + error.message;
-              toggle.disabled = false;
-            }
-          });
-          actions.append(edit, toggle);
-          row.append(info, actions);
-          list.appendChild(row);
-        });
-      } catch (error) {
-        if (error.message !== "Session expired") message.textContent = "Could not load announcements: " + error.message;
-      }
-    }
-
-    document.getElementById("announcementCancelBtn").addEventListener("click", resetAnnouncementForm);
-    document.getElementById("announcementForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const id = document.getElementById("announcementEditId").value;
-      const button = document.getElementById("announcementSubmitBtn");
-      const message = document.getElementById("announcementsMessage");
-      const payload = {
-        message: document.getElementById("announcementMessageInput").value.trim(),
-        linkUrl: document.getElementById("announcementLinkInput").value.trim(),
-        active: document.getElementById("announcementActiveInput").checked
-      };
-      button.disabled = true;
-      button.textContent = id ? "Saving..." : "Publishing...";
-      try {
-        await request(id
-          ? "/api/features/admin/announcements/" + encodeURIComponent(id)
-          : "/api/features/admin/announcements", {
-          method: id ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        resetAnnouncementForm();
-        message.textContent = id ? "Announcement updated." : "Announcement created.";
-        await loadAnnouncements();
-      } catch (error) {
-        message.textContent = "Could not save announcement: " + error.message;
-      } finally {
-        button.disabled = false;
-        if (!document.getElementById("announcementEditId").value) button.textContent = "Publish Announcement";
-        else button.textContent = "Save Changes";
-      }
-    });
-
-    // PRODUCT REVIEW MODERATION
-    async function loadAdminReviews() {
-      const container = document.getElementById("adminReviewsList");
-      const message = document.getElementById("reviewsAdminMessage");
-      container.replaceChildren();
-      message.textContent = "Loading product reviews...";
-      try {
-        const data = await request("/api/features/admin/reviews");
-        const reviews = Array.isArray(data.reviews) ? data.reviews : [];
-        if (!reviews.length) {
-          message.textContent = "No customer reviews have been submitted yet.";
-          return;
-        }
-        message.textContent = reviews.length + " review(s) found.";
-        reviews.forEach(review => {
-          const card = document.createElement("article");
-          card.className = "notification-item";
-          const title = document.createElement("strong");
-          title.textContent = (review.product || "Product") + " · " + Number(review.rating || 0) + "/5";
-          const copy = document.createElement("p");
-          copy.textContent = review.review || "";
-          const meta = document.createElement("p");
-          meta.className = "muted";
-          meta.textContent = (review.customer_email || "Customer") + " · Order: " + (review.order_reference || "-") + " · " + formatDate(review.created_at);
-          const status = document.createElement("p");
-          status.className = "muted";
-          status.textContent = "Status: " + (review.status || "PENDING");
-          card.append(title, copy, meta, status);
-
-          const actions = document.createElement("div");
-          actions.className = "notification-controls";
-          if (review.status !== "APPROVED") {
-            const approve = document.createElement("button");
-            approve.type = "button";
-            approve.className = "primary";
-            approve.textContent = "Approve";
-            approve.addEventListener("click", async () => {
-              approve.disabled = true;
-              try {
-                await request("/api/features/admin/reviews/" + encodeURIComponent(review.id), {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ status: "APPROVED" })
-                });
-                await loadAdminReviews();
-              } catch (error) {
-                message.textContent = "Could not approve review: " + error.message;
-                approve.disabled = false;
-              }
-            });
-            actions.appendChild(approve);
-          }
-          if (review.status !== "REJECTED") {
-            const reject = document.createElement("button");
-            reject.type = "button";
-            reject.className = "secondary";
-            reject.textContent = "Reject";
-            reject.addEventListener("click", async () => {
-              reject.disabled = true;
-              try {
-                await request("/api/features/admin/reviews/" + encodeURIComponent(review.id), {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ status: "REJECTED" })
-                });
-                await loadAdminReviews();
-              } catch (error) {
-                message.textContent = "Could not reject review: " + error.message;
-                reject.disabled = false;
-              }
-            });
-            actions.appendChild(reject);
-          }
-          card.appendChild(actions);
-          container.appendChild(card);
-        });
-      } catch (error) {
-        if (error.message !== "Session expired") message.textContent = "Could not load reviews: " + error.message;
-      }
-    }
-
-    // ADMIN ACTIVITY LOG
-    async function loadAdminActivity() {
-      const message = document.getElementById("activityMessage");
-      const list = document.getElementById("activityList");
-      message.textContent = "Loading activity...";
-      list.replaceChildren();
-      try {
-        const search = document.getElementById("activitySearch").value.trim();
-        const params = new URLSearchParams();
-        if (search) params.set("search", search);
-        params.set("limit", "100");
-        const data = await request("/api/features/admin/activity?" + params.toString());
-        const items = data.activities || [];
-        if (!items.length) {
-          message.textContent = search ? "No matching activity found." : "No activity has been recorded yet.";
-          return;
-        }
-        message.textContent = items.length + " recent activity record(s).";
-        items.forEach(item => {
-          const row = document.createElement("div");
-          row.className = "inventory-row";
-          const info = document.createElement("div");
-          const action = document.createElement("strong");
-          action.textContent = item.action || "Admin activity";
-          const details = document.createElement("div");
-          details.className = "inventory-state";
-          details.textContent = item.details || "";
-          const meta = document.createElement("span");
-          meta.className = "inventory-state";
-          meta.textContent = (item.actor || "Admin") + " · " + formatDate(item.created_at);
-          info.append(action, details, meta);
-          row.appendChild(info);
-          list.appendChild(row);
-        });
-      } catch (error) {
-        if (error.message !== "Session expired") message.textContent = "Could not load activity: " + error.message;
-      }
-    }
-
-    document.getElementById("refreshActivityBtn").addEventListener("click", loadAdminActivity);
-    let activitySearchTimer;
-    document.getElementById("activitySearch").addEventListener("input", () => {
-      clearTimeout(activitySearchTimer);
-      activitySearchTimer = setTimeout(loadAdminActivity, 300);
-    });
-
-    // BUSINESS ANALYTICS
-    async function loadBusinessAnalytics() {
-      const message = document.getElementById("analyticsMessage");
-      message.textContent = "Loading analytics...";
-      try {
-        const data = await request("/api/features/admin/analytics");
-        const summary = data.summary || {};
-        document.getElementById("analyticsRevenue").textContent = money(summary.revenue);
-        document.getElementById("analyticsPaidOrders").textContent = Number(summary.paid_orders || 0);
-        document.getElementById("analyticsCustomers").textContent = Number(summary.customers || 0);
-        document.getElementById("analyticsDelivered").textContent = Number(summary.delivered_orders || 0);
-
-        const top = document.getElementById("analyticsTopProducts");
-        top.replaceChildren();
-        (data.topProducts || []).forEach(item => {
-          const row = document.createElement("div");
-          row.className = "inventory-row";
-          const name = document.createElement("strong");
-          name.textContent = item.product || "Product";
-          const detail = document.createElement("span");
-          detail.className = "inventory-state";
-          detail.textContent = Number(item.orders || 0) + " paid order(s) · " + money(item.revenue);
-          row.append(name, detail);
-          top.appendChild(row);
-        });
-        if (!top.children.length) top.textContent = "No paid product sales in this period.";
-
-        const statuses = document.getElementById("analyticsFulfillment");
-        statuses.replaceChildren();
-        (data.fulfillment || []).forEach(item => {
-          const row = document.createElement("div");
-          row.className = "inventory-row";
-          const name = document.createElement("strong");
-          name.textContent = String(item.status || "UNKNOWN").replace(/_/g, " ");
-          const count = document.createElement("span");
-          count.className = "inventory-state";
-          count.textContent = Number(item.count || 0) + " order(s)";
-          row.append(name, count);
-          statuses.appendChild(row);
-        });
-        if (!statuses.children.length) statuses.textContent = "No orders in this period.";
-
-        const daily = document.getElementById("analyticsDaily");
-        daily.replaceChildren();
-        (data.daily || []).slice(-14).reverse().forEach(item => {
-          const row = document.createElement("div");
-          row.className = "inventory-row";
-          const day = document.createElement("strong");
-          day.textContent = new Date(item.day + "T00:00:00").toLocaleDateString();
-          const detail = document.createElement("span");
-          detail.className = "inventory-state";
-          detail.textContent = Number(item.orders || 0) + " paid order(s) · " + money(item.revenue);
-          row.append(day, detail);
-          daily.appendChild(row);
-        });
-        if (!daily.children.length) daily.textContent = "No daily sales recorded yet.";
-        message.textContent = "Analytics updated. Showing the last 30 days; daily list shows the latest 14 days.";
-      } catch (error) {
-        if (error.message !== "Session expired") message.textContent = "Could not load analytics: " + error.message;
-      }
-    }
-
-    document.getElementById("refreshAnalyticsBtn").addEventListener("click", loadBusinessAnalytics);
 
     // LOAD CUSTOMER ORDERS
     async function loadOrders() {
@@ -2720,6 +1893,7 @@
           stats.cancelledOrders || 0;
 
         const orders = data.orders || [];
+        await renderOrdersKanban(orders);
 
         if (orders.length === 0) {
           ordersMessage.textContent = "No orders found.";

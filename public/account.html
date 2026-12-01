@@ -665,10 +665,12 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
     </details>
   </section>
   <section class="dashboard-card" id="subscriptions">
-    <h2>Subscription Expiry &amp; Renewal</h2>
-    <p class="muted">See estimated expiry dates for delivered subscriptions. Dates are calculated from delivery and the package duration.</p>
-    <div id="subscriptionExpiryList"><p class="muted">Loading subscription dates...</p></div>
-    <p class="muted">Renewal reminders are a preference only; automatic renewal and scheduled reminder emails are not enabled.</p>
+    <details class="account-disclosure">
+      <summary><span>Subscription Expiry &amp; Renewal</span><span class="disclosure-hint">View dates</span></summary>
+      <p class="muted">See estimated expiry dates for delivered subscriptions. Dates are calculated from delivery and the package duration.</p>
+      <div id="subscriptionExpiryList"><p class="muted">Loading subscription dates...</p></div>
+      <p class="muted">Renewal reminders are a preference only; automatic renewal and scheduled reminder emails are not enabled.</p>
+    </details>
   </section>
   <section class="dashboard-card" id="notificationSettings">
     <h2>Notification Preferences</h2>

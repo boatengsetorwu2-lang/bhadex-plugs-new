@@ -88,6 +88,17 @@
       <button class="category" data-category="Social">Social</button>
     </div>
 
+    <div class="price-filter-controls" aria-label="Filter products by price">
+      <label for="minProductPrice">Minimum price (GH₵)
+        <input id="minProductPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="Any">
+      </label>
+      <label for="maxProductPrice">Maximum price (GH₵)
+        <input id="maxProductPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="Any">
+      </label>
+      <button type="button" id="clearPriceFilter" class="clear-price-filter">Clear price</button>
+    </div>
+    <p id="priceFilterMessage" class="muted" aria-live="polite">Filter by the lowest available package price.</p>
+
     <div class="store-extra-controls">
       <label for="productSort">Sort products
         <select id="productSort">

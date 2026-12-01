@@ -880,6 +880,21 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     }
   });
 
+  router.post("/admin/products", requireAdmin, async(req,res)=>{
+    try{
+      const name=clean(req.body?.name,100),category=clean(req.body?.category,50),description=clean(req.body?.description,1200);
+      const logo=clean(req.body?.logo,500),prices=req.body?.prices,benefits=Array.isArray(req.body?.benefits)?req.body.benefits.slice(0,12).map(v=>clean(v,180)).filter(Boolean):[];
+      if(!name||!category||!Array.isArray(prices)||prices.length<1||prices.length>3||prices.some(v=>!Number.isFinite(Number(v))||Number(v)<=0||Number(v)>1000000))
+        return res.status(400).json({error:"Enter a product name, category and 1–3 valid GHS prices."});
+      if(logo&&!/^https:\/\//i.test(logo))return res.status(400).json({error:"Product logo must use a secure HTTPS URL."});
+      const result=await pool.query(`INSERT INTO store_products(name,category,logo,description,benefits,prices,sort_order)
+        VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7) RETURNING *`,
+        [name,category,logo,description,JSON.stringify(benefits),JSON.stringify(prices.map(Number)),Number.isInteger(Number(req.body?.sort_order))?Number(req.body.sort_order):100]);
+      await logAdminActivity(req,"Product created",name);
+      res.status(201).json({product:result.rows[0]});
+    }catch(error){res.status(error.code==="23505"?409:500).json({error:error.code==="23505"?"A product with that name already exists.":"Unable to create product."});}
+  });
+
   router.patch("/admin/products/:id", requireAdmin, async (req, res) => {
     try {
       const id = Number(req.params.id);
@@ -891,11 +906,17 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       const oldPrices=Array.isArray(before.rows[0].prices)?before.rows[0].prices:[];
       const pricesProvided=Array.isArray(req.body?.prices);
       const newPrices=pricesProvided?req.body.prices:oldPrices;
-      if(!Array.isArray(newPrices)||newPrices.length>20||newPrices.some(v=>!Number.isFinite(Number(v))||Number(v)<=0||Number(v)>1000000))
-        return res.status(400).json({error:"Prices must be positive numeric values."});
+      if(!Array.isArray(newPrices)||newPrices.length<1||newPrices.length>3||newPrices.some(v=>!Number.isFinite(Number(v))||Number(v)<=0||Number(v)>1000000))
+        return res.status(400).json({error:"Prices must contain 1–3 positive numeric values."});
+      const category=req.body?.category===undefined?null:clean(req.body.category,50);
+      const description=req.body?.description===undefined?null:clean(req.body.description,1200);
+      const sortOrder=req.body?.sort_order===undefined?null:Number(req.body.sort_order);
+      if(sortOrder!==null&&!Number.isInteger(sortOrder))return res.status(400).json({error:"Sort order must be a whole number."});
       const result = await pool.query(
-        "UPDATE store_products SET active=$1, availability=$2, prices=$3::jsonb, updated_at=NOW() WHERE id=$4 RETURNING *",
-        [active, availability, JSON.stringify(newPrices), id]
+        `UPDATE store_products SET active=$1, availability=$2, prices=$3::jsonb,
+          category=COALESCE($4,category),description=COALESCE($5,description),
+          sort_order=COALESCE($6,sort_order),updated_at=NOW() WHERE id=$7 RETURNING *`,
+        [active, availability, JSON.stringify(newPrices), category, description, sortOrder, id]
       );
       if (!result.rows.length) return res.status(404).json({ error: "Product not found." });
       await logAdminActivity(req, "Product updated", result.rows[0].name + " · " + availability + " · " + (active ? "Active" : "Hidden"));

@@ -572,6 +572,26 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   .whatsapp-float{bottom:calc(125px + env(safe-area-inset-bottom))!important}
 }
 
+
+/* COLLAPSIBLE ACCOUNT DETAILS */
+.account-disclosure>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  list-style:none;cursor:pointer;min-height:42px;color:#fff;font-size:19px;
+  font-weight:750;
+}
+.account-disclosure>summary::-webkit-details-marker{display:none}
+.account-disclosure>summary:after{
+  content:"＋";display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;
+  border:1px solid rgba(255,255,255,.2);border-radius:9px;color:#ff5265;font-size:20px;
+}
+.account-disclosure[open]>summary:after{content:"−"}
+.account-disclosure>summary .disclosure-hint{
+  margin-left:auto;color:#ff7180;font-size:12px;font-weight:600;
+}
+.account-disclosure>summary:focus-visible{outline:3px solid #ff7180;outline-offset:4px;border-radius:5px}
+.account-disclosure[open]>summary{padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.13)}
+.account-disclosure>p{margin-top:14px}
+
 </style>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#080808">
@@ -637,10 +657,12 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   </section>
 
 
-  <section class="dashboard-card" id="deliveryEstimates">
-    <h2>Delivery Estimates</h2>
-    <p class="muted">Indicative digital-order time windows only. Your latest order status is the most reliable update.</p>
-    <div id="deliveryEstimatesList"><p class="muted">Loading estimates...</p></div>
+  <section class="dashboard-card delivery-estimates-card" id="deliveryEstimates">
+    <details class="account-disclosure">
+      <summary><span>Delivery Estimates</span><span class="disclosure-hint">View estimates</span></summary>
+      <p class="muted">Indicative digital-order time windows only. Your latest order status is the most reliable update.</p>
+      <div id="deliveryEstimatesList"><p class="muted">Loading estimates...</p></div>
+    </details>
   </section>
   <section class="dashboard-card" id="subscriptions">
     <h2>Subscription Expiry &amp; Renewal</h2>

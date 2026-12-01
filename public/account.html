@@ -1163,7 +1163,7 @@ function printOrderReceipt(order) {
     <div class="line"><span>Delivery status</span><strong>${safe(order.fulfillment_status || "PENDING")}</strong></div>
     <div class="line total"><span>Amount paid</span><strong>${safe(order.currency || "GHS")} ${safe(amount)}</strong></div>
     <p class="fine">This receipt records the order information held by BHADEX PLUGS. It is not a tax invoice. Keep your reference for order support and tracking.</p>
-    <div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div></main><script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/service-worker.js").catch(()=>{}));</script>
+    <div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div></main>
 </body></html>`);
   receiptWindow.document.close();
 }
@@ -1956,5 +1956,6 @@ loadCustomerCancellations();
 
 </script>
 
+<script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/service-worker.js").catch(()=>{}));</script>
 </body>
 </html>

@@ -608,6 +608,12 @@ app.use(async (req, res, next) => {
   next();
 });
 
+// Dedicated route for the separately installable administrator app.
+app.get(["/admin-app", "/admin-app/"], (req, res) => {
+  res.setHeader("Cache-Control", "no-cache");
+  res.sendFile(path.join(__dirname, "public", "admin.html"));
+});
+
 app.use(express.static(path.join(__dirname, "public"), {
   maxAge: "1h",
   etag: true,

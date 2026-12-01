@@ -512,6 +512,17 @@ body {
   .summary-grid { gap:11px; }
 }
 
+
+/* CUSTOMER ACCOUNT SECTION TABS */
+.account-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:18px 0 22px;padding:8px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.12);border-radius:16px;position:sticky;top:8px;z-index:30;backdrop-filter:blur(18px)}
+.account-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:#c9c9c9;font-weight:700;font-size:13px;white-space:nowrap}
+.account-tab span{font-size:17px;color:#ff6475}.account-tab.active{color:#fff;background:linear-gradient(120deg,rgba(255,38,61,.25),rgba(255,38,61,.08));border-color:rgba(255,75,95,.48);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.account-tab:focus-visible{outline:2px solid #ff5265;outline-offset:2px}
+.account-tab-panel[hidden]{display:none!important}.account-tab-panel{min-width:0;animation:accountPanelIn .2s ease both}
+@keyframes accountPanelIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:620px){.account-tabs{gap:4px;padding:5px;border-radius:13px;top:4px}.account-tab{flex-direction:column;gap:3px;min-height:55px;padding:7px 3px;font-size:10px}.account-tab span{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.account-tab-panel{animation:none}}
+
 </style>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#080808">
@@ -531,23 +542,12 @@ body {
     <p>Manage your purchases, profile and account security.</p>
   </section>
 
-  <nav class="dashboard-nav">
-    <a href="#overview">Overview</a>
-    <a href="#notifications">Notifications <span id="notificationBadge" class="notification-badge hidden">0</span></a>
-    <a href="#deliveryEstimates">Delivery Estimates</a>
-    <a href="#subscriptions">Subscription Expiry</a>
-    <a href="#notificationSettings">Email Preferences</a>
-    <a href="#priceAlerts">Price Alerts</a>
-    <a href="#track">Track Order</a>
-    <a href="#orders">My Orders</a>
-    <a href="#invoices">Invoices</a>
-    <a href="#rewards">Loyalty Rewards</a>
-    <a href="#referrals">Refer a Friend</a>
-    <a href="#wishlist">Wishlist</a>
-    <a href="#reviews">Write a Review</a>
-    <a href="#settings">Account Settings</a>
-    <a href="#support">Support</a>
-    <a href="#cancellations">Cancellations</a>
+  <nav class="account-tabs" role="tablist" aria-label="Customer account sections">
+    <button type="button" class="account-tab active" role="tab" aria-selected="true" aria-controls="account-panel-overview" data-account-tab="overview"><span>⌂</span> Overview</button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-orders" data-account-tab="orders"><span>▣</span> Orders</button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-rewards" data-account-tab="rewards"><span>✦</span> Rewards</button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-account" data-account-tab="account"><span>◉</span> Account</button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-support" data-account-tab="support"><span>✉</span> Support</button>
   </nav>
 
   <!-- DASHBOARD STATISTICS -->
@@ -2097,6 +2097,60 @@ if(cancellationForm)cancellationForm.addEventListener("submit",async event=>{
 });
 loadCustomerCancellations();
 
+</script>
+
+
+<script>
+(() => {
+  const groups = {
+    overview: ["overview","notifications","deliveryEstimates","subscriptions"],
+    orders: ["track","orders","invoices","cancellations"],
+    rewards: ["rewards","referrals","wishlist","reviews"],
+    account: ["settings","notificationSettings","priceAlerts"],
+    support: ["support"]
+  };
+  const tabs = Array.from(document.querySelectorAll("[data-account-tab]"));
+  if (!tabs.length) return;
+  const panels = {};
+  Object.entries(groups).forEach(([key, ids]) => {
+    const panel = document.createElement("div");
+    panel.className = "account-tab-panel";
+    panel.id = "account-panel-" + key;
+    panel.dataset.accountPanel = key;
+    const first = document.getElementById(ids[0]);
+    if (!first) return;
+    first.parentNode.insertBefore(panel, first);
+    ids.forEach(id => { const section = document.getElementById(id); if (section) panel.appendChild(section); });
+    panels[key] = panel;
+  });
+  function activate(key, updateHash = true) {
+    if (!panels[key]) key = "overview";
+    Object.entries(panels).forEach(([name,panel]) => { panel.hidden = name !== key; });
+    tabs.forEach(tab => {
+      const active = tab.dataset.accountTab === key;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+    });
+    if (updateHash) history.replaceState(null, "", "#" + key);
+  }
+  tabs.forEach((tab,index) => {
+    tab.addEventListener("click", () => activate(tab.dataset.accountTab));
+    tab.addEventListener("keydown", event => {
+      if (!["ArrowRight","ArrowLeft","Home","End"].includes(event.key)) return;
+      event.preventDefault();
+      let next = index;
+      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+      if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = tabs.length - 1;
+      tabs[next].focus();
+      activate(tabs[next].dataset.accountTab);
+    });
+  });
+  const initial = location.hash.replace("#","");
+  activate(groups[initial] ? initial : "overview", false);
+})();
 </script>
 
 <script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/service-worker.js").catch(()=>{}));</script>

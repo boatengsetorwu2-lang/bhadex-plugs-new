@@ -88,6 +88,23 @@
       <button class="category" data-category="Social">Social</button>
     </div>
 
+    <div class="store-extra-controls">
+      <label for="productSort">Sort products
+        <select id="productSort">
+          <option value="recommended">Recommended</option>
+          <option value="price-low">Price: low to high</option>
+          <option value="price-high">Price: high to low</option>
+          <option value="name-az">Name: A to Z</option>
+          <option value="top-rated">Top rated</option>
+          <option value="available">Available first</option>
+        </select>
+      </label>
+      <span id="productResultCount" class="muted" aria-live="polite">Showing products</span>
+    </div>
+    <div class="search-history-panel" id="searchHistoryPanel" hidden>
+      <div><strong>Recent searches</strong><button type="button" id="clearSearchHistory">Clear history</button></div>
+      <div id="searchHistoryItems" class="search-history-items"></div>
+    </div>
   </section>
 
   <section class="product-grid" id="productGrid">

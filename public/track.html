@@ -119,6 +119,10 @@
     .status.processing { color: #74baff; }
     .status.cancelled { color: #ff7180; }
 
+    .tracking-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+    .tracking-actions button{flex:1;min-width:170px;min-height:43px;padding:10px 13px;border:1px solid #ff5266;border-radius:9px;background:#241014;color:#fff;font-weight:700;cursor:pointer}
+    .tracking-actions button:hover{background:#d71935}
+    @media print{body{background:#fff!important;color:#111!important}.card{box-shadow:none!important;border:1px solid #bbb!important}.tracking-actions,.footer,form{display:none!important}.detail span{color:#111!important}.status{border:1px solid #aaa}}
     .footer {
       text-align: center;
       margin-top: 22px;
@@ -173,6 +177,10 @@
         <div class="detail"><span>Delivery</span><span id="delivery"></span></div>
         <div class="detail"><span>Order Date</span><span id="orderDate"></span></div>
         <div class="detail"><span>Delivered Date</span><span id="deliveredDate"></span></div>
+        <div class="tracking-actions">
+          <button type="button" id="copyTrackingReference">Copy Order Reference</button>
+          <button type="button" id="printTrackingDetails">Print Order Details</button>
+        </div>
       </div>
     </section>
 
@@ -200,6 +208,18 @@
         ? "-"
         : date.toLocaleString();
     }
+
+    document.getElementById("copyTrackingReference").addEventListener("click",async()=>{
+      const reference=document.getElementById("orderReference").textContent;
+      if(!reference)return;
+      try{
+        await navigator.clipboard.writeText(reference);
+        message.textContent="Order reference copied.";
+      }catch{
+        message.textContent="Clipboard access is unavailable. Select the reference above and copy it.";
+      }
+    });
+    document.getElementById("printTrackingDetails").addEventListener("click",()=>window.print());
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();

@@ -841,6 +841,15 @@ body {
     <form id="supportTicketForm" style="display:grid;gap:12px;margin:18px 0;">
       <input id="supportSubject" type="text" maxlength="120" placeholder="What do you need help with?" required>
       <input id="supportOrderReference" type="text" maxlength="100" placeholder="Order reference (optional)">
+      <select id="supportCategory" required aria-label="Support category">
+        <option value="GENERAL">General question</option>
+        <option value="PAYMENT">Payment issue</option>
+        <option value="DELIVERY">Order or delivery</option>
+        <option value="ACCOUNT">Account access</option>
+        <option value="PRODUCT">Product question</option>
+        <option value="REFUND">Refund request</option>
+        <option value="TECHNICAL">Website technical issue</option>
+      </select>
       <select id="supportPriority" required>
         <option value="NORMAL">Normal priority</option>
         <option value="LOW">Low priority</option>
@@ -1706,6 +1715,7 @@ async function loadSupportTickets(showNewReplyNotice = false) {
       const meta = document.createElement("p");
       meta.className = "muted";
       meta.textContent = "Status: " + String(ticket.status || "OPEN").replaceAll("_", " ") +
+        " · Category: " + String(ticket.category || "GENERAL").replaceAll("_", " ") +
         " · Priority: " + (ticket.priority || "NORMAL") +
         " · Updated: " + (ticket.updated_at ? new Date(ticket.updated_at).toLocaleString() : "Not available");
 
@@ -1760,6 +1770,7 @@ document.getElementById("supportTicketForm").addEventListener("submit", async ev
       body: JSON.stringify({
         subject: document.getElementById("supportSubject").value,
         reference: document.getElementById("supportOrderReference").value,
+        category: document.getElementById("supportCategory").value,
         priority: document.getElementById("supportPriority").value,
         message: document.getElementById("supportMessageInput").value
       })

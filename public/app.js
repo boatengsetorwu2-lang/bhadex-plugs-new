@@ -1246,9 +1246,12 @@ function renderPublicReviews() {
     stars.textContent = "★".repeat(rating) + "☆".repeat(5 - rating);
     const copy = document.createElement("p");
     copy.textContent = item.review || "";
+    const verified = document.createElement("small");
+    verified.className = "verified-review";
+    verified.textContent = item.verified_purchase ? "✓ Verified purchase" : "Customer review";
     const date = document.createElement("small");
     date.textContent = item.created_at ? new Date(item.created_at).toLocaleDateString() : "";
-    card.append(heading, stars, copy, date);
+    card.append(heading, stars, copy, verified, date);
     container.appendChild(card);
   });
 }
@@ -1320,7 +1323,7 @@ function initializeSubscriptionCompare() {
 }
 
 /* ON-DEVICE PRODUCT RECOMMENDATIONS */
-function initializePersonalizedRecommendations() {
+async function initializePersonalizedRecommendations() {
   if (!productGrid || document.getElementById("personalizedRecommendations")) return;
   const section = document.createElement("section");
   section.id = "personalizedRecommendations";
@@ -1340,6 +1343,8 @@ function initializePersonalizedRecommendations() {
     if (Array.isArray(saved)) recentNames = saved.filter(name => typeof name === "string");
   } catch (_) {}
   const viewed = recentNames.map(name => products.find(product => product.name === name)).filter(Boolean);
+  let purchasedProducts = [];
+  try { const response = await fetch("/api/features/customer/recommendations", { credentials: "same-origin", cache: "no-store" }); if (response.ok) { const data = await response.json(); purchasedProducts = Array.isArray(data.purchasedProducts) ? data.purchasedProducts : []; } } catch (_) {}
   const preferredCategory = purchasedProducts[0]?.category || viewed[0]?.category;
   const description = section.querySelector("#recommendationsDescription");
   if (description) description.textContent = purchasedProducts.length

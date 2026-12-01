@@ -1583,7 +1583,8 @@ async function loadManagedProductCatalogue(){
       category:String(p.category||"Other"),
       prices:Array.isArray(p.prices)?p.prices.map(Number):[],
       description:String(p.description||""),
-      benefits:Array.isArray(p.benefits)?p.benefits.map(String):[]
+      benefits:Array.isArray(p.benefits)?p.benefits.map(String):[],
+      availability:String(p.availability||"AVAILABLE")
     })).filter(p=>p.name&&p.prices.length&&p.prices.every(v=>Number.isFinite(v)&&v>0));
     // Keep one canonical card per product name even if the API ever returns duplicates.
     const uniqueManaged = [...new Map(managed.map(p => [p.name.trim().toLowerCase(), p])).values()];

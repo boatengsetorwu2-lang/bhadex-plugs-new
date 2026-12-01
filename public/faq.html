@@ -39,10 +39,15 @@
       line-height: 1.7;
     }
 
-    .faq-links {
-      margin-top: 30px;
-      text-align: center;
-    }
+    .faq-links { margin-top: 30px; text-align: center; }
+    .faq-tools{max-width:760px;margin:24px auto 30px}
+    .faq-search{width:100%;padding:14px 16px;border-radius:12px;border:1px solid #444;background:#111;color:#fff;font:inherit}
+    .faq-categories{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:14px}
+    .faq-categories button{border:1px solid #444;background:#171717;color:#eee;padding:9px 13px;border-radius:20px;cursor:pointer}
+    .faq-categories button[aria-pressed="true"]{background:#ff263d;border-color:#ff263d;color:#fff}
+    .faq-count{text-align:center;color:#aaa;margin:12px 0}
+    .faq-empty{text-align:center;padding:22px;border:1px dashed #555;border-radius:12px;color:#ccc}
+    .faq-item[hidden],.faq-empty[hidden]{display:none}
   </style>
 
   <link rel="canonical" href="https://bhadex-plugs.onrender.com/faq.html">
@@ -164,8 +169,21 @@
 
   <h1>Frequently Asked Questions</h1>
   <p>Find answers to common questions about BHADEX PLUGS.</p>
+  <div class="faq-tools">
+    <label for="faqSearch" class="sr-only">Search frequently asked questions</label>
+    <input id="faqSearch" class="faq-search" type="search" placeholder="Search questions or answers..." autocomplete="off">
+    <div class="faq-categories" role="group" aria-label="Filter questions by topic">
+      <button type="button" data-faq-category="all" aria-pressed="true">All topics</button>
+      <button type="button" data-faq-category="orders" aria-pressed="false">Orders &amp; delivery</button>
+      <button type="button" data-faq-category="payments" aria-pressed="false">Payments &amp; refunds</button>
+      <button type="button" data-faq-category="account" aria-pressed="false">Accounts</button>
+      <button type="button" data-faq-category="support" aria-pressed="false">Support &amp; privacy</button>
+    </div>
+    <p id="faqCount" class="faq-count" aria-live="polite">Showing 11 questions</p>
+  </div>
+  <p id="faqEmpty" class="faq-empty" hidden>No matching questions. Try another search or contact support.</p>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="support">
     <h2>1. What is BHADEX PLUGS?</h2>
     <p>
       BHADEX PLUGS is an online marketplace where customers can
@@ -173,7 +191,7 @@
     </p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="orders">
     <h2>2. How do I place an order?</h2>
     <p>
       Visit our marketplace, select an available product and follow
@@ -181,7 +199,7 @@
     </p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="payments">
     <h2>3. Which payment methods are available?</h2>
     <p>
       Payments on our website are processed through Paystack.
@@ -190,7 +208,7 @@
     </p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="orders">
     <h2>4. How long does delivery take?</h2>
     <p>
       Our delivery target is within 24 hours after successful
@@ -199,7 +217,7 @@
     </p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="orders">
     <h2>5. How can I track my order?</h2>
     <p>
       Visit our Track Order page and enter your order reference
@@ -208,7 +226,7 @@
     <p><a href="track.html">Track Your Order</a></p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="orders">
     <h2>6. What if my payment succeeds but my order is not delivered?</h2>
     <p>
       Contact our support team with your order reference and
@@ -216,7 +234,7 @@
     </p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="payments">
     <h2>7. Can I request a refund?</h2>
     <p>
       Yes. BHADEX PLUGS offers refunds in eligible situations.
@@ -225,7 +243,7 @@
     <p><a href="refund-policy.html">Read Refund Policy</a></p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="account">
     <h2>8. Do I need an account to use the website?</h2>
     <p>
       You can explore the marketplace without an account.
@@ -235,7 +253,7 @@
     <p><a href="register.html">Create an Account</a></p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="account">
     <h2>9. I forgot my password. What should I do?</h2>
     <p>
       Visit the login page and select the Forgot Password option
@@ -244,7 +262,7 @@
     <p><a href="login.html">Go to Login</a></p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="support">
     <h2>10. How can I contact support?</h2>
     <p>
       Email:
@@ -257,7 +275,7 @@
     <p><a href="contact.html">Visit Contact Us</a></p>
   </section>
 
-  <section class="faq-item">
+  <section class="faq-item" data-category="support">
     <h2>11. Is my personal information protected?</h2>
     <p>
       We take steps to protect customer information.
@@ -274,6 +292,36 @@
   </div>
 
 </main>
+
+<script>
+(() => {
+  const search = document.getElementById("faqSearch");
+  const cards = [...document.querySelectorAll(".faq-item")];
+  const buttons = [...document.querySelectorAll("[data-faq-category]")];
+  const count = document.getElementById("faqCount");
+  const empty = document.getElementById("faqEmpty");
+  let category = "all";
+  function filterFaq() {
+    const query = (search.value || "").trim().toLowerCase();
+    let visible = 0;
+    cards.forEach(card => {
+      const matchesCategory = category === "all" || card.dataset.category === category;
+      const matchesText = !query || card.textContent.toLowerCase().includes(query);
+      const show = matchesCategory && matchesText;
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    count.textContent = "Showing " + visible + " of " + cards.length + " questions";
+    empty.hidden = visible !== 0;
+  }
+  search.addEventListener("input", filterFaq);
+  buttons.forEach(button => button.addEventListener("click", () => {
+    category = button.dataset.faqCategory;
+    buttons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    filterFaq();
+  }));
+})();
+</script>
 
 </body>
 </html>

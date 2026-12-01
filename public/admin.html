@@ -720,6 +720,12 @@
         <h2>Customer Support Tickets</h2>
         <p class="muted">Review customer requests, set priority and status, and send replies visible in the customer's account.</p>
         <p id="adminSupportMessage" class="message" aria-live="polite">Support tickets will load after login.</p>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:10px;margin:12px 0;">
+          <input id="adminSupportSearch" type="search" placeholder="Search ticket, customer, subject or reference...">
+          <select id="adminSupportCategoryFilter" aria-label="Filter support tickets by category">
+            <option value="">All categories</option><option value="GENERAL">General</option><option value="PAYMENT">Payment</option><option value="DELIVERY">Delivery</option><option value="ACCOUNT">Account</option><option value="PRODUCT">Product</option><option value="REFUND">Refund</option><option value="TECHNICAL">Technical</option>
+          </select>
+        </div>
         <div id="adminSupportList"></div>
       </section>
 
@@ -1512,6 +1518,96 @@
     document.getElementById("campaignForm")?.addEventListener("submit",async event=>{event.preventDefault();const msg=document.getElementById("campaignMessage"),button=event.currentTarget.querySelector("button");button.disabled=true;try{await request("/api/features/admin/campaigns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:document.getElementById("campaignSlug").value,title:document.getElementById("campaignTitle").value,summary:document.getElementById("campaignSummary").value,body:document.getElementById("campaignBody").value,cta_label:document.getElementById("campaignCta").value,active:document.getElementById("campaignActive").value==="true"})});event.currentTarget.reset();document.getElementById("campaignCta").value="Explore Marketplace";msg.textContent="Campaign saved.";await loadCampaigns();}catch(e){msg.textContent=e.message;}finally{button.disabled=false;}});
     async function loadDatabaseHealth(){const msg=document.getElementById("databaseHealthMessage");try{const d=await request("/api/features/admin/database-health");msg.textContent="Database connection healthy · "+new Date(d.checkedAt).toLocaleString()+" · "+d.counts.orders+" orders, "+d.counts.customers+" customers, "+d.counts.products+" products. "+d.backupStatus;}catch(e){msg.textContent="Database check unavailable: "+e.message;}}
     document.getElementById("refreshDatabaseHealth")?.addEventListener("click",loadDatabaseHealth);
+
+    // SUPPORT TICKETS — category-aware admin queue
+    let adminSupportTickets = [];
+    function renderAdminSupport() {
+      const list = document.getElementById("adminSupportList");
+      const query = (document.getElementById("adminSupportSearch")?.value || "").trim().toLowerCase();
+      const category = document.getElementById("adminSupportCategoryFilter")?.value || "";
+      list.replaceChildren();
+      const filtered = adminSupportTickets.filter(ticket => {
+        const matchesCategory = !category || String(ticket.category || "GENERAL").toUpperCase() === category;
+        const haystack = [ticket.ticket_reference, ticket.customer_email, ticket.subject, ticket.message, ticket.order_reference].join(" ").toLowerCase();
+        return matchesCategory && (!query || haystack.includes(query));
+      });
+      if (!filtered.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = adminSupportTickets.length ? "No tickets match these filters." : "No support tickets have been submitted.";
+        list.appendChild(empty);
+        return;
+      }
+      filtered.forEach(ticket => {
+        const card = document.createElement("article");
+        card.className = "inventory-row";
+        card.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:12px;margin:10px 0;";
+        const heading = document.createElement("div");
+        heading.style.cssText = "display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;";
+        const title = document.createElement("strong");
+        title.textContent = (ticket.ticket_reference || "Support ticket") + " · " + (ticket.subject || "No subject");
+        const categoryTag = document.createElement("span");
+        categoryTag.className = "status";
+        categoryTag.textContent = String(ticket.category || "GENERAL").replaceAll("_"," ");
+        heading.append(title, categoryTag);
+        const meta = document.createElement("p");
+        meta.className = "muted";
+        meta.textContent = (ticket.customer_email || "No email") + " · " + new Date(ticket.created_at).toLocaleString() + (ticket.order_reference ? " · Order: " + ticket.order_reference : "");
+        const message = document.createElement("p");
+        message.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;";
+        message.textContent = ticket.message || "";
+        const controls = document.createElement("div");
+        controls.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;";
+        const status = document.createElement("select");
+        ["OPEN","IN_PROGRESS","RESOLVED","CLOSED"].forEach(v => status.add(new Option(v.replaceAll("_"," "),v)));
+        status.value = ticket.status || "OPEN";
+        const priority = document.createElement("select");
+        ["LOW","NORMAL","HIGH"].forEach(v => priority.add(new Option(v,v)));
+        priority.value = ticket.priority || "NORMAL";
+        controls.append(status, priority);
+        const reply = document.createElement("textarea");
+        reply.rows = 3;
+        reply.maxLength = 3000;
+        reply.placeholder = "Write a reply visible to the customer...";
+        reply.value = ticket.admin_reply || "";
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "primary";
+        save.textContent = "Save ticket & send reply";
+        save.addEventListener("click", async () => {
+          save.disabled = true;
+          save.textContent = "Saving...";
+          try {
+            const result = await request("/api/features/admin/support/" + encodeURIComponent(ticket.id), {
+              method: "PATCH",
+              headers: {"Content-Type":"application/json"},
+              body: JSON.stringify({status:status.value,priority:priority.value,reply:reply.value.trim()})
+            });
+            document.getElementById("adminSupportMessage").textContent = result.emailMessage || "Ticket updated.";
+            await loadAdminSupport();
+          } catch (error) {
+            document.getElementById("adminSupportMessage").textContent = error.message;
+            save.disabled = false;
+            save.textContent = "Save ticket & send reply";
+          }
+        });
+        card.append(heading,meta,message,controls,reply,save);
+        list.appendChild(card);
+      });
+    }
+    async function loadAdminSupport() {
+      const message = document.getElementById("adminSupportMessage");
+      try {
+        const data = await request("/api/features/admin/support");
+        adminSupportTickets = Array.isArray(data.tickets) ? data.tickets : [];
+        message.textContent = adminSupportTickets.length + " support ticket(s) loaded.";
+        renderAdminSupport();
+      } catch (error) {
+        message.textContent = "Unable to load support tickets: " + error.message;
+      }
+    }
+    document.getElementById("adminSupportSearch")?.addEventListener("input", renderAdminSupport);
+    document.getElementById("adminSupportCategoryFilter")?.addEventListener("change", renderAdminSupport);
 
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();

@@ -1876,3 +1876,17 @@ footer{width:100%;padding:20px max(16px,calc((100% - 1160px)/2))!important;borde
  .marketplace .product-card .package-select{padding:7px 5px!important;font-size:10px!important}
  .marketplace .product-card .buy-btn,.marketplace .product-card .details-btn{font-size:10px!important;padding:7px 6px!important}
 }
+
+
+/* BHADEX native-style app shell */
+.app-brand-icon{width:30px;height:30px;object-fit:contain;vertical-align:middle;margin-right:9px;filter:drop-shadow(0 3px 10px rgba(255,38,61,.22))}
+.app-bottom-nav{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10000;width:min(520px,calc(100% - 22px));min-height:64px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:7px;background:rgba(17,17,17,.94);border:1px solid rgba(255,255,255,.13);border-radius:19px;box-shadow:0 12px 38px rgba(0,0,0,.5);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.app-bottom-nav a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;color:#aaa;text-decoration:none;font-size:10px;font-weight:700;letter-spacing:.1px}
+.app-bottom-nav a.active{color:#fff;background:rgba(255,38,61,.17)}
+.app-bottom-nav a.active .app-nav-icon{color:#ff5265}
+.app-nav-icon{font-size:20px;line-height:1.1;color:#aaa}
+body:has(.app-bottom-nav){padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+body.app-page-enter{animation:bhadexPageEnter .32s ease-out both}
+@keyframes bhadexPageEnter{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(min-width:900px){.app-bottom-nav{bottom:18px}.app-bottom-nav a{font-size:11px}.app-bottom-nav a:hover{background:rgba(255,255,255,.07);color:#fff}}
+@media(prefers-reduced-motion:reduce){body.app-page-enter{animation:none}}

@@ -887,6 +887,7 @@ function openProductModal(product) {
     <div class="modal-package-area">
       <label for="modalPackage">Choose subscription duration</label>
       <select id="modalPackage" class="package-select">${packages}</select>
+      <p id="modalSelectedPrice" class="selected-package-price" aria-live="polite">Selected price: GH₵${Number(product.prices[0] || 0).toFixed(2)}</p>
     </div>
 
     <button type="button" id="modalCheckout" class="buy-btn" ${isAvailable ? "" : "disabled"}>
@@ -897,6 +898,15 @@ function openProductModal(product) {
       Features depend on the official plan and account eligibility.
     </p>
   `;
+
+  document.getElementById("modalPackage")
+    .addEventListener("change", event => {
+      const selectedPrice = Number(event.target.selectedOptions[0]?.dataset.ghs);
+      const priceLabel = document.getElementById("modalSelectedPrice");
+      if (priceLabel && Number.isFinite(selectedPrice)) {
+        priceLabel.textContent = "Selected price: GH₵" + selectedPrice.toFixed(2);
+      }
+    });
 
   document.getElementById("modalCheckout")
     .addEventListener("click", () => {

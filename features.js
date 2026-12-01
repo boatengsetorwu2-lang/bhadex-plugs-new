@@ -80,6 +80,18 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     return result.rows[0] || null;
   }
 
+  // Public service status: reports application/database reachability only.
+  router.get("/status", async (req, res) => {
+    const checkedAt = new Date().toISOString();
+    try {
+      await pool.query("SELECT 1");
+      res.json({ status: "operational", application: "operational", database: "operational", checkedAt });
+    } catch (error) {
+      console.error("Public status check failed:", error.message);
+      res.status(503).json({ status: "degraded", application: "operational", database: "unavailable", checkedAt });
+    }
+  });
+
   // Public catalogue, announcement and approved reviews
   router.get("/public", async (req, res) => {
     try {

@@ -2303,7 +2303,7 @@
         installPrompt = null;
       });
       if ("serviceWorker" in navigator) {
-        window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {}));
+        window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js", { scope: "/admin-app/" }).catch(() => {}));
       }
     })();
   </script>

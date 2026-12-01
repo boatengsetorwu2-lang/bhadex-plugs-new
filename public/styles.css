@@ -1604,3 +1604,10 @@ html[data-theme="light"] .topbar nav a,html[data-theme="light"] .theme-toggle{ba
 html[data-theme="light"] .product-card,html[data-theme="light"] .store-controls,html[data-theme="light"] .market-hero,html[data-theme="light"] .status-card,html[data-theme="light"] .status-hero{background:#fff;color:#171717;border-color:#ddd}
 html[data-theme="light"] .product-card p,html[data-theme="light"] .status-muted{color:#555}
 @media(max-width:560px){.theme-toggle{min-height:40px;padding:8px 11px;font-size:11px}}
+
+
+/* Subscription duration filter */
+.duration-filter-controls{display:flex;align-items:center;gap:10px;margin-top:12px}
+.duration-filter-controls label{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#ddd;font-size:13px}
+.duration-filter-controls select{min-width:170px;max-width:100%;padding:10px 12px;background:#151515;color:#fff;border:1px solid #555;border-radius:9px}
+@media(max-width:420px){.duration-filter-controls select{width:100%}.duration-filter-controls label{align-items:flex-start;flex-direction:column;gap:6px}}

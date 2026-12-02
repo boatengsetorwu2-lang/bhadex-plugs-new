@@ -98,6 +98,33 @@ const server = http.createServer((req, res) => {
     });
     return res.end(`self.addEventListener("install", event => { event.waitUntil(self.skipWaiting()); });
 self.addEventListener("activate", event => { event.waitUntil(self.clients.claim()); });
+self.addEventListener("push", event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) {}
+  const title = data.title || "BHADEX ADMIN · New order";
+  const options = {
+    body: data.body || "A new paid order has been received.",
+    icon: "/icons/bhadex-admin-192.png",
+    badge: "/icons/bhadex-admin-192.png",
+    tag: "bhadex-new-paid-order",
+    renotify: true,
+    data: { url: data.url || "/admin-app/" }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = new URL(event.notification.data && event.notification.data.url || "/admin-app/", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
+    for (const client of clients) {
+      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        client.navigate(target);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target);
+  }));
+});
 self.addEventListener("fetch", event => {
   if (event.request.mode === "navigate") {
     event.respondWith(fetch(event.request).catch(() => new Response("You are offline. Reconnect to use BHADEX Admin.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } })));

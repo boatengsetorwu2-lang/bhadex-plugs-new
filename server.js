@@ -10,6 +10,7 @@ const session = require("express-session");
 const PgSession = require("connect-pg-simple")(session);
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
+const webPush = require("web-push");
 
 const { pool, initializeDatabase } = require("./database");
 const createFeatureRouter = require("./features");
@@ -377,6 +378,12 @@ async function savePaidOrder(payment, metadata) {
     [reference, email, product, packageName, amount, couponCode, discountAmount]
   );
 
+  if (insertedOrder.rowCount > 0) {
+    sendAdminOrderPush({ reference, product, packageName }).catch(error => {
+      console.error("Admin push notification error:", error.message);
+    });
+  }
+
   if (insertedOrder.rowCount > 0 && couponCode) {
     await pool.query(
       "UPDATE store_coupons SET uses = uses + 1 WHERE code = $1",
@@ -675,6 +682,73 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
+
+function adminPushConfigured() {
+  return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT);
+}
+
+if (adminPushConfigured()) {
+  webPush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+}
+
+async function sendAdminOrderPush(order) {
+  if (!adminPushConfigured()) return;
+  const result = await pool.query("SELECT id, subscription FROM admin_push_subscriptions");
+  const payload = JSON.stringify({
+    title: "BHADEX ADMIN · New paid order",
+    body: order.product + " · " + order.packageName + " · Ref " + order.reference,
+    url: "/admin-app/"
+  });
+  await Promise.all(result.rows.map(async row => {
+    try {
+      await webPush.sendNotification(row.subscription, payload, { TTL: 86400 });
+    } catch (error) {
+      if (error.statusCode === 404 || error.statusCode === 410) {
+        await pool.query("DELETE FROM admin_push_subscriptions WHERE id = $1", [row.id]);
+      } else {
+        console.error("Admin push delivery failed:", error.statusCode || error.message);
+      }
+    }
+  }));
+}
+
+app.get("/api/admin/push/public-key", requireAdmin, (req, res) => {
+  if (!adminPushConfigured()) return res.status(503).json({ error: "Push notifications are not configured on the server yet." });
+  return res.json({ publicKey: process.env.VAPID_PUBLIC_KEY });
+});
+
+app.post("/api/admin/push/subscribe", requireAdmin, async (req, res) => {
+  try {
+    if (!adminPushConfigured()) return res.status(503).json({ error: "Push notifications are not configured on the server yet." });
+    const subscription = req.body?.subscription;
+    const endpoint = String(subscription?.endpoint || "");
+    if (!endpoint.startsWith("https://") || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
+      return res.status(400).json({ error: "A valid browser push subscription is required." });
+    }
+    await pool.query(
+      `INSERT INTO admin_push_subscriptions (endpoint, subscription)
+       VALUES ($1, $2::jsonb)
+       ON CONFLICT (endpoint) DO UPDATE SET subscription = EXCLUDED.subscription, updated_at = NOW()`,
+      [endpoint, JSON.stringify(subscription)]
+    );
+    return res.json({ success: true, message: "Background order alerts are enabled on this device." });
+  } catch (error) {
+    console.error("Admin push subscription error:", error.message);
+    return res.status(500).json({ error: "Unable to save this device's notification subscription." });
+  }
+});
+
+app.delete("/api/admin/push/subscribe", requireAdmin, async (req, res) => {
+  try {
+    const endpoint = String(req.body?.endpoint || "");
+    if (!endpoint.startsWith("https://")) return res.status(400).json({ error: "A valid subscription endpoint is required." });
+    await pool.query("DELETE FROM admin_push_subscriptions WHERE endpoint = $1", [endpoint]);
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Admin push unsubscribe error:", error.message);
+    return res.status(500).json({ error: "Unable to disable notifications on this device." });
+  }
+});
 
 // CUSTOMER PROTECTION
 function requireCustomer(req, res, next) {

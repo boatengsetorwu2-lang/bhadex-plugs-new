@@ -104,7 +104,7 @@ self.addEventListener("push", event => {
   const title = data.title || "BHADEX ADMIN · New order";
   const options = {
     body: data.body || "A new paid order has been received.",
-    icon: "/icons/bhadex-admin-192.png",
+    icon: "/icons/bhadex-notification-icon.svg",
     tag: "bhadex-new-paid-order",
     renotify: true,
     data: { url: data.url || "/admin-app/" }

@@ -476,6 +476,13 @@ const paymentLimiter = rateLimit({
   legacyHeaders: false
 });
 
+const paymentVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 const customerRegisterLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,
@@ -2411,7 +2418,7 @@ app.post(
 );
 
 // PAYSTACK PAYMENT VERIFICATION
-app.get("/api/payments/verify/:reference", async (req, res) => {
+app.get("/api/payments/verify/:reference", paymentVerifyLimiter, async (req, res) => {
   try {
     const reference = String(req.params.reference || "").trim();
     if (!reference || reference.length > 100) {

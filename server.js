@@ -692,24 +692,29 @@ if (adminPushConfigured()) {
 }
 
 async function sendAdminOrderPush(order) {
-  if (!adminPushConfigured()) return;
+  if (!adminPushConfigured()) return { subscriptions: 0, sent: 0, failed: 0 };
   const result = await pool.query("SELECT id, subscription FROM admin_push_subscriptions");
+  let sent = 0;
+  let failed = 0;
   const payload = JSON.stringify({
-    title: "BHADEX ADMIN · New paid order",
-    body: order.product + " · " + order.packageName + " · Ref " + order.reference,
+    title: order.title || "BHADEX ADMIN · New paid order",
+    body: order.body || (order.product + " · " + order.packageName + " · Ref " + order.reference),
     url: "/admin-app/"
   });
   await Promise.all(result.rows.map(async row => {
     try {
       await webPush.sendNotification(row.subscription, payload, { TTL: 86400 });
+      sent += 1;
     } catch (error) {
       if (error.statusCode === 404 || error.statusCode === 410) {
         await pool.query("DELETE FROM admin_push_subscriptions WHERE id = $1", [row.id]);
       } else {
+        failed += 1;
         console.error("Admin push delivery failed:", error.statusCode || error.message);
       }
     }
   }));
+  return { subscriptions: result.rows.length, sent, failed };
 }
 
 app.get("/api/admin/push/public-key", requireAdmin, (req, res) => {
@@ -735,6 +740,26 @@ app.post("/api/admin/push/subscribe", requireAdmin, async (req, res) => {
   } catch (error) {
     console.error("Admin push subscription error:", error.message);
     return res.status(500).json({ error: "Unable to save this device's notification subscription." });
+  }
+});
+
+app.post("/api/admin/push/test", requireAdmin, async (req, res) => {
+  try {
+    if (!adminPushConfigured()) return res.status(503).json({ error: "Push notifications are not configured on the server." });
+    const result = await sendAdminOrderPush({
+      title: "BHADEX ADMIN · Test alert",
+      body: "This is a test notification. Background alerts are reaching this device."
+    });
+    if (result.subscriptions === 0) {
+      return res.status(409).json({ error: "No device subscription is saved. Tap Enable Background Alerts again first." });
+    }
+    if (result.sent === 0) {
+      return res.status(502).json({ error: "The server found " + result.subscriptions + " subscription(s), but none accepted the test alert. Check the admin service logs." });
+    }
+    return res.json({ success: true, message: "Test notification sent to " + result.sent + " device(s).", ...result });
+  } catch (error) {
+    console.error("Admin push test error:", error.message);
+    return res.status(500).json({ error: "Unable to send the test notification." });
   }
 });
 

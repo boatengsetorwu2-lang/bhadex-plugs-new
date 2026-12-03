@@ -597,6 +597,7 @@
 
         <div class="notification-controls" style="margin:12px 0;align-items:center;">
           <button type="button" class="primary" id="enablePushBtn">Enable Background Alerts</button>
+          <button type="button" class="secondary" id="testPushBtn">Send Test Alert</button>
           <span id="pushStatus" class="muted" aria-live="polite">Background alerts are not enabled on this device.</span>
         </div>
         <p class="muted">
@@ -1439,6 +1440,23 @@
     }
 
     document.getElementById("enablePushBtn").addEventListener("click", enableBackgroundAlerts);
+
+    async function sendBackgroundTestAlert() {
+      const button = document.getElementById("testPushBtn");
+      const status = document.getElementById("pushStatus");
+      button.disabled = true;
+      status.textContent = "Sending a test notification...";
+      try {
+        const result = await request("/api/admin/push/test", { method: "POST" });
+        status.textContent = result.message || "Test notification sent.";
+      } catch (error) {
+        status.textContent = error.message || "The test notification could not be sent.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById("testPushBtn").addEventListener("click", sendBackgroundTestAlert);
 
     function startOrderPolling() {
       stopOrderPolling();

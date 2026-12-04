@@ -1736,12 +1736,17 @@ app.post("/api/customer/logout", requireCustomer, (req, res) => {
 // CUSTOMER STAFF APPLICATIONS. Applications never grant staff access automatically.
 app.get("/api/customer/staff-application", requireCustomer, async (req, res) => {
   try {
+    const customerResult = await pool.query(
+      "SELECT name, email FROM customers WHERE id = $1 LIMIT 1",
+      [req.session.customerId]
+    );
+    if (!customerResult.rows.length) return res.status(404).json({ error: "Customer account not found." });
     const result = await pool.query(
       `SELECT status, experience, availability, message, admin_note, created_at, updated_at
        FROM staff_applications WHERE customer_id = $1 LIMIT 1`,
       [req.session.customerId]
     );
-    return res.json({ application: result.rows[0] || null });
+    return res.json({ customer: customerResult.rows[0], application: result.rows[0] || null });
   } catch (error) {
     console.error("Customer staff application lookup error:", error.message);
     return res.status(500).json({ error: "Unable to load your staff application." });

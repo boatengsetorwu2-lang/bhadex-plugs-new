@@ -637,6 +637,11 @@ app.use(express.static(path.join(__dirname, "public"), {
     if (path.extname(filePath).toLowerCase() === ".html") {
       res.setHeader("Cache-Control", "no-cache");
     }
+    // Permit the root-served worker to control only the dedicated admin app path.
+    if (path.basename(filePath) === "service-worker.js") {
+      res.setHeader("Service-Worker-Allowed", "/admin-app/");
+      res.setHeader("Cache-Control", "no-cache");
+    }
   }
 }));
 
@@ -703,9 +708,10 @@ async function sendAdminOrderPush(order) {
   const result = await pool.query("SELECT id, subscription FROM admin_push_subscriptions");
   let sent = 0;
   let failed = 0;
+  // Keep lock-screen alerts generic; order and customer details stay behind admin login.
   const payload = JSON.stringify({
-    title: order.title || "BHADEX ADMIN · New paid order",
-    body: order.body || (order.product + " · " + order.packageName + " · Ref " + order.reference),
+    title: "BHADEX ADMIN · New order",
+    body: "A new order needs your attention. Sign in to BHADEX ADMIN to review it.",
     url: "/admin-app/"
   });
   await Promise.all(result.rows.map(async row => {

@@ -1035,6 +1035,17 @@
       const header = dashboard.querySelector(":scope > header");
       const notificationPanel = dashboard.querySelector(":scope > .notification-panel");
       const statsPanel = dashboard.querySelector(":scope > .stats");
+
+      // Keep staff management inside the dashboard as its own selectable screen.
+      let staffPanel = dashboard.querySelector(":scope > #staffManagementPanel");
+      if (!staffPanel) {
+        staffPanel = document.createElement("section");
+        staffPanel.id = "staffManagementPanel";
+        staffPanel.className = "panel";
+        staffPanel.innerHTML = '<h2>Staff Management</h2><iframe title="Staff account management" src="/admin-staff.html" style="display:block;width:100%;height:1100px;border:0;border-radius:10px;background:#080808"></iframe>';
+        dashboard.appendChild(staffPanel);
+      }
+
       const panels = Array.from(dashboard.querySelectorAll(":scope > .panel"))
         .filter(panel => panel !== notificationPanel && !panel.classList.contains("login-box"));
 
@@ -1061,6 +1072,7 @@
       const categories = [
         { name: "Orders & Customers", match: /order|customer|abandoned/i },
         { name: "Store Management", match: /product|inventory|coupon|gift card|refund/i },
+        { name: "Team Management", match: /staff|team/i },
         { name: "Customer Service", match: /chat|support|review|ticket/i },
         { name: "Marketing", match: /announcement|newsletter|referral|promotional/i },
         { name: "Reports & Administration", match: /analytic|activity|security|database/i }

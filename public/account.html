@@ -684,7 +684,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
       <summary><span>Subscription Expiry &amp; Renewal</span><span class="disclosure-hint">View dates</span></summary>
       <p class="muted">See estimated expiry dates for delivered subscriptions. Dates are calculated from delivery and the package duration.</p>
       <div id="subscriptionExpiryList"><p class="muted">Loading subscription dates...</p></div>
-      <p class="muted">Renewal reminders are a preference only; automatic renewal and scheduled reminder emails are not enabled.</p>
+      <p class="muted">If enabled in Notification Preferences, email reminders are sent an estimated 7, 3 and 1 days before expiry. Dates are estimates from delivery and package duration. Orders are not renewed automatically.</p>
     </details>
   </section>
   <section class="dashboard-card" id="notificationSettings">
@@ -1183,7 +1183,11 @@ async function loadSubscriptionExpiry(){
       else if(item.expiry_status==="EXPIRED")status.textContent="Estimated expiry date has passed.";
       else status.textContent=item.days_remaining+" day(s) remaining"+(item.expiry_status==="EXPIRING_SOON"?" · Expiring soon":"");
       const date=document.createElement("small");date.textContent=item.estimated_expiry?"Estimated expiry: "+new Date(item.estimated_expiry).toLocaleDateString():"Expiry date pending";
-      copy.append(title,reference,status,date);row.append(copy);box.appendChild(row);
+      copy.append(title,reference,status,date);
+      if(item.expiry_status==="EXPIRING_SOON"||item.expiry_status==="EXPIRED"){
+        const link=document.createElement("a");link.href="/marketplace.html";link.textContent="View renewal options";link.style.display="inline-block";link.style.marginTop="6px";copy.append(link);
+      }
+      row.append(copy);box.appendChild(row);
     });
     const note=document.createElement("p");note.className="muted";note.textContent=data.disclaimer||"Expiry dates are estimates.";box.appendChild(note);
   }catch(error){box.textContent=error.message;}

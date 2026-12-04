@@ -4,7 +4,7 @@
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080808;color:#f5f5f5;font:15px Arial,sans-serif;padding:24px}.wrap{max-width:850px;margin:auto}h1{color:#ff263d}p{color:#aaa}.panel{background:#151515;border:1px solid #333;border-radius:14px;padding:18px;margin:16px 0}input,button{width:100%;padding:13px;border-radius:8px;margin:6px 0;border:1px solid #444;background:#090909;color:white}button{background:#ff263d;border:0;font-weight:bold;cursor:pointer}.staff{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #333;padding:12px 0}.staff button{width:auto;padding:9px 12px}.muted{color:#999}.msg{min-height:20px;color:#ff9aa5}@media(max-width:550px){body{padding:14px}.staff{align-items:flex-start;flex-direction:column}}
 </style></head><body><main class="wrap"><h1>BHADEX PLUGS</h1><h2>Staff account management</h2><p>Owner access only. Staff accounts can view paid fulfilment orders and update delivery progress. They cannot access payments, customer accounts, settings or reports.</p>
 <section class="panel"><h3>Create fulfilment staff account</h3><form id="createForm"><input id="name" maxlength="100" placeholder="Staff full name" required><input id="email" type="email" maxlength="255" placeholder="Staff email" required><select id="role"><option value="FULFILMENT">Fulfilment staff</option><option value="MANAGER">Manager</option></select><button>Create staff account</button></form><div class="msg" id="createMsg"></div><div id="inviteResult" hidden style="margin-top:14px;padding:14px;border:1px solid #555;border-radius:10px"><strong>One-time setup link</strong><p class="muted">Share this link privately with the staff member. It expires in 24 hours and can only be used once.</p><input id="inviteLink" readonly aria-label="Staff setup link"><button type="button" id="copyInvite">Copy setup link</button><div class="msg" id="copyMsg"></div></div></section>
-<section class="panel"><h3>Customer staff applications</h3><p class="muted">Approving an application automatically creates a fulfilment staff account. Copy the one-time setup link and send it privately so the applicant can create their password.</p><div id="applicationsList" class="muted">Loading applications…</div><div class="msg" id="applicationsMsg"></div></section>
+<section class="panel"><h3>Customer staff applications</h3><p class="muted">Approve an applicant to create their staff account automatically. The setup invitation is sent to their BHADEX PLUGS customer account notifications.</p><div id="applicationsList" class="muted">Loading applications…</div><div class="msg" id="applicationsMsg"></div></section>
 <section class="panel"><h3>Existing staff</h3><div id="staffList" class="muted">Loading staff accounts…</div><div class="msg" id="listMsg"></div></section><section class="panel"><h3>Staff performance</h3><div id="performance" class="muted">Loading performance…</div></section><section class="panel"><h3>Recent staff activity</h3><div id="activity" class="muted">Loading activity…</div></section>
 <p><a href="/admin.html" style="color:#ff6b7b">Back to admin dashboard</a></p></main>
 <script>
@@ -76,6 +76,13 @@
   }
 
   async function updateApplication(id, status, note, card) {
+    const approveButton = card?.querySelector("button");
+    const message = $("applicationsMsg");
+    if (approveButton) {
+      approveButton.disabled = true;
+      approveButton.textContent = status === "APPROVED" ? "Creating account and sending invitation…" : "Please wait…";
+    }
+    message.textContent = "Contacting the server…";
     try {
       const response = await fetch("/api/admin/staff-applications/" + encodeURIComponent(id), {
         method: "PATCH",
@@ -84,18 +91,15 @@
         body: JSON.stringify({ status, adminNote: note || "" })
       });
       const data = await readResponse(response);
-      $("applicationsMsg").textContent = data.message || ("Application " + status.toLowerCase() + ".");
+      message.textContent = data.message || ("Application " + status.toLowerCase() + ".");
       await loadStaff();
-      if (status === "APPROVED") {
-        const approveButton = card?.querySelector("button");
-        if (approveButton) {
-          approveButton.textContent = "Staff account created";
-          approveButton.disabled = true;
-        }
-        $("applicationsMsg").textContent = data.message || "Staff account invitation sent to the customer account inbox.";
-      }
+      await loadApplications();
     } catch (error) {
-      $("applicationsMsg").textContent = error.message;
+      message.textContent = "Could not complete this action: " + error.message + " Please refresh and try again.";
+      if (approveButton) {
+        approveButton.disabled = false;
+        approveButton.textContent = status === "APPROVED" ? "Retry: create staff login / send invitation" : "Retry";
+      }
     }
   }
 
@@ -129,7 +133,7 @@
         const approve = document.createElement("button");
         approve.type = "button";
         approve.textContent = app.status === "APPROVED"
-          ? (app.has_staff ? "Send inbox invitation" : "Create staff login")
+          ? (app.has_staff ? "Send inbox invitation" : "Create staff login + send inbox invitation")
           : "Approve";
         approve.disabled = app.status === "APPROVED" && app.staff_active === false;
         approve.addEventListener("click", () => updateApplication(app.id, "APPROVED", note.value, card));

@@ -709,7 +709,7 @@ async function sendAdminOrderPush(order) {
   let sent = 0;
   let failed = 0;
   // Only the product name is sent to the device; customer and order details stay private.
-  const product = String(order?.product || "New order").replace(/[\\r\\n\\u0000-\\u001f]/g, " ").trim().slice(0, 80) || "New order";
+  const product = String(order?.product || "New order").replace(/[\r\n\u0000-\u001f]/g, " ").trim().slice(0, 80) || "New order";
   const payload = JSON.stringify({
     product,
     url: "/admin-app/"

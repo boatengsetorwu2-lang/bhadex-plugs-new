@@ -977,6 +977,16 @@
         <h3>Product Questions</h3><p id="questionsAdminMessage" class="muted">Loading questions...</p><div id="adminQuestionsList" class="inventory-list"></div>
       </section>
 
+      <!-- REFUND MANAGEMENT -->
+      <section class="panel" id="refundManagementPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div><h2>Refund Management</h2><p class="muted">Review customer requests. Approval does not send money; process any refund separately with the payment provider.</p></div>
+          <button type="button" class="secondary" id="refreshRefundsBtn">Refresh Requests</button>
+        </div>
+        <p id="refundsMessage" class="message" aria-live="polite">Refund requests load after login.</p>
+        <div id="refundRequestsList"></div>
+      </section>
+
       <!-- ORDER DETAILS MODAL -->
       <div
         id="orderDetailsModal"
@@ -1687,6 +1697,7 @@
             });
             document.getElementById("adminSupportMessage").textContent = result.emailMessage || "Ticket updated.";
             await loadAdminSupport();
+        await loadAdminRefunds();
           } catch (error) {
             document.getElementById("adminSupportMessage").textContent = error.message;
             save.disabled = false;
@@ -1718,6 +1729,93 @@
     document.getElementById("adminSupportCategoryFilter")?.addEventListener("change", renderAdminSupport);
     document.getElementById("adminSupportStatusFilter")?.addEventListener("change", renderAdminSupport);
     document.getElementById("adminSupportPriorityFilter")?.addEventListener("change", renderAdminSupport);
+
+    // REFUND MANAGEMENT
+    let adminRefundRequests = [];
+    function renderRefundRequests() {
+      const list = document.getElementById("refundRequestsList");
+      list.replaceChildren();
+      if (!adminRefundRequests.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "No refund requests found.";
+        list.appendChild(empty);
+        return;
+      }
+      adminRefundRequests.forEach(item => {
+        const card = document.createElement("article");
+        card.style.cssText = "border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:15px;margin:12px 0;background:rgba(0,0,0,.2)";
+        const heading = document.createElement("div");
+        heading.style.cssText = "display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap";
+        const title = document.createElement("strong");
+        title.textContent = "Order " + (item.order_reference || "—");
+        const status = document.createElement("span");
+        status.className = "status";
+        status.textContent = item.status || "UNDER_REVIEW";
+        heading.append(title,status);
+        const details = document.createElement("p");
+        details.className = "muted";
+        details.style.whiteSpace = "pre-wrap";
+        details.textContent = "Customer: " + (item.customer_email || "Not available") + "\nSubmitted: " + formatDate(item.created_at) + "\nReason: " + (item.reason || "No reason supplied");
+        const controls = document.createElement("div");
+        controls.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin-top:12px";
+        const select = document.createElement("select");
+        ["UNDER_REVIEW","APPROVED","DECLINED","COMPLETED"].forEach(value => {
+          const option = document.createElement("option");
+          option.value = value; option.textContent = value.replace(/_/g," ");
+          select.appendChild(option);
+        });
+        select.value = ["UNDER_REVIEW","APPROVED","DECLINED","COMPLETED"].includes(item.status) ? item.status : "UNDER_REVIEW";
+        const note = document.createElement("input");
+        note.type = "text"; note.maxLength = 500; note.placeholder = "Internal note (optional)";
+        const confirmWrap = document.createElement("label");
+        confirmWrap.style.cssText = "display:flex;align-items:center;gap:8px;font-size:12px;color:#ffd0a8";
+        const confirm = document.createElement("input");
+        confirm.type = "checkbox"; confirm.style.width = "auto";
+        const confirmText = document.createElement("span");
+        confirmText.textContent = "I separately processed this refund with the payment provider";
+        confirmWrap.append(confirm,confirmText);
+        const save = document.createElement("button");
+        save.type = "button"; save.className = "primary"; save.textContent = "Save Status";
+        save.addEventListener("click", async () => {
+          if (select.value === "COMPLETED" && !confirm.checked) {
+            alert("Only mark COMPLETED after the payment provider confirms the refund was actually issued.");
+            return;
+          }
+          if (select.value === "COMPLETED" && !window.confirm("Confirm the refund has already been processed outside this website?")) return;
+          save.disabled = true;
+          try {
+            await request("/api/features/admin/refunds/" + encodeURIComponent(item.id), {
+              method: "PATCH", headers: {"Content-Type":"application/json"},
+              body: JSON.stringify({status:select.value,note:note.value,externalRefundConfirmed:confirm.checked})
+            });
+            await loadAdminRefunds();
+          } catch (error) {
+            document.getElementById("refundsMessage").textContent = error.message;
+          } finally { save.disabled = false; }
+        });
+        controls.append(select,note,confirmWrap,save);
+        card.append(heading,details,controls);
+        list.appendChild(card);
+      });
+    }
+    async function loadAdminRefunds() {
+      const message = document.getElementById("refundsMessage");
+      const button = document.getElementById("refreshRefundsBtn");
+      if (button) { button.disabled = true; button.textContent = "Refreshing…"; }
+      message.textContent = "Loading refund requests…";
+      try {
+        const data = await request("/api/features/admin/refunds");
+        adminRefundRequests = Array.isArray(data.requests) ? data.requests : [];
+        message.textContent = adminRefundRequests.length + " request(s) loaded · Updated " + new Date().toLocaleTimeString() + ".";
+        renderRefundRequests();
+      } catch (error) {
+        message.textContent = "Unable to load refund requests: " + error.message;
+      } finally {
+        if (button) { button.disabled = false; button.textContent = "Refresh Requests"; }
+      }
+    }
+    document.getElementById("refreshRefundsBtn")?.addEventListener("click",loadAdminRefunds);
 
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();

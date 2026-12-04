@@ -1541,69 +1541,49 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     }catch(error){res.status(500).json({error:"Unable to update campaign."});}
   });
 
-  // Owner-only reset for test/business records. Catalogue, store settings and login sessions are preserved.
+  // Owner-only reset for confirmed test data. Preserve catalogue, prices, coupons,
+  // gift cards, campaigns, expenses, goals, admin sessions and admin device subscriptions.
   router.post("/admin/clear-test-records", requireAdmin, async (req, res) => {
-    const confirmation = String(req.body?.confirmation || "");
-    if (confirmation !== "CLEAR TEST RECORDS") {
+    if (String(req.body?.confirmation || "") !== "CLEAR TEST RECORDS") {
       return res.status(400).json({ error: "Type CLEAR TEST RECORDS exactly to confirm this reset." });
     }
 
     const client = await pool.connect();
-    const tablesToClear = [
-      "orders",
-      "abandoned_checkouts",
-      "customers",
-      "customer_wishlist",
-      "recently_viewed",
-      "product_reviews",
-      "support_tickets",
-      "refund_requests",
-      "loyalty_ledger",
-      "customer_referrals",
-      "store_coupons",
-      "store_gift_cards",
-      "store_announcements",
-      "admin_activity_log",
-      "newsletter_subscribers",
-      "admin_push_subscriptions",
-      "live_chat_conversations",
-      "live_chat_messages",
-      "customer_notifications",
-      "order_cancellation_requests",
-      "product_stock_subscribers",
-      "product_questions",
-      "customer_notification_preferences",
-      "product_price_alerts",
-      "store_campaigns",
-      "staff_applications",
-      "staff_accounts",
-      "staff_setup_tokens",
-      "staff_activity",
-      "customer_email_changes",
-      "product_inventory"
-    ];
-
     try {
       await client.query("BEGIN");
-      await client.query(
-        "TRUNCATE TABLE " + tablesToClear.map(name => '"' + name + '"').join(", ") +
-        " RESTART IDENTITY CASCADE"
-      );
-      // Keep a single audit entry so the owner can see when the reset occurred.
+
+      // Delete order-linked records that do not have cascading foreign keys.
+      await client.query("DELETE FROM product_reviews");
+      await client.query("DELETE FROM refund_requests");
+      await client.query("DELETE FROM support_tickets");
+      await client.query("DELETE FROM product_questions");
+      await client.query("DELETE FROM product_stock_subscribers");
+      await client.query("DELETE FROM newsletter_subscribers");
+      await client.query("DELETE FROM orders");
+      await client.query("DELETE FROM abandoned_checkouts");
+
+      // Customer-linked tables with ON DELETE CASCADE are cleaned by this delete.
+      // This includes wishlists, recently viewed, loyalty/referrals, chat,
+      // notifications, notification preferences, price alerts and staff applications.
+      const customers = await client.query("DELETE FROM customers");
+
+      // Clear test-only admin history but leave a permanent audit entry below.
+      await client.query("DELETE FROM admin_activity_log");
       await client.query(
         "INSERT INTO admin_activity_log(actor, action, details) VALUES($1, $2, $3)",
-        ["Admin", "Test records cleared", "All customer, order, staff, support, marketing and activity test records were cleared. Product catalogue and store settings were preserved."]
+        ["Admin", "Test records cleared", "Owner-confirmed test orders, checkout attempts, customer accounts and linked customer activity were cleared. Store catalogue, prices, coupons, gift cards, campaigns, expenses, goals and admin access were preserved."]
       );
+
       await client.query("COMMIT");
       res.json({
         success: true,
-        message: "Test records cleared. Products, prices, store settings and your admin login were preserved.",
-        clearedTables: tablesToClear.length
+        message: "Test orders, checkout attempts, customer accounts and linked customer activity were cleared. Store settings and business records were preserved.",
+        deletedCustomers: customers.rowCount
       });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
       console.error("Admin test-record reset failed:", error.message);
-      res.status(500).json({ error: "The reset could not be completed. No partial reset was saved. Check the server logs." });
+      res.status(500).json({ error: "The reset failed. No partial changes were saved. Check the server logs." });
     } finally {
       client.release();
     }

@@ -993,6 +993,13 @@
             <div id="securityEvents" class="inventory-list"></div>
             <p class="muted">Staff access is owner-only at present. This project uses one administrator credential; do not share it. Individual staff accounts and server-enforced permissions must be added before enabling support or delivery staff.</p>
             <button type="button" class="secondary" id="refreshSecurity">Refresh Security</button>
+          <div class="feature-tool" style="border:1px solid rgba(255,80,100,.45);">
+            <h3>Clear Test Records</h3>
+            <p class="muted">You confirmed the current customer and order records are test data. This permanently removes test orders, abandoned checkouts, customer accounts and linked customer activity. Your product catalogue, prices, coupons, gift cards, campaigns, expenses, business goals and admin access are kept.</p>
+            <input id="clearTestConfirmation" type="text" autocomplete="off" placeholder="Type CLEAR TEST RECORDS to confirm" aria-label="Type CLEAR TEST RECORDS to confirm">
+            <button type="button" class="secondary" id="clearTestRecordsBtn">Clear Test Records</button>
+            <p id="clearTestRecordsMessage" class="message" aria-live="polite">This action cannot be undone. Use only while all stored orders and customer accounts are test data.</p>
+          </div>
           <div class="feature-tool"><h3>Database Health & Backup Check</h3><p id="databaseHealthMessage" class="muted">Health status loads after login.</p><button type="button" class="secondary" id="refreshDatabaseHealth">Check Database</button></div>
           </div>
         </div>
@@ -1686,6 +1693,33 @@
     }
     document.getElementById("campaignForm")?.addEventListener("submit",async event=>{event.preventDefault();const msg=document.getElementById("campaignMessage"),button=event.currentTarget.querySelector("button");button.disabled=true;try{await request("/api/features/admin/campaigns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:document.getElementById("campaignSlug").value,title:document.getElementById("campaignTitle").value,summary:document.getElementById("campaignSummary").value,body:document.getElementById("campaignBody").value,cta_label:document.getElementById("campaignCta").value,active:document.getElementById("campaignActive").value==="true"})});event.currentTarget.reset();document.getElementById("campaignCta").value="Explore Marketplace";msg.textContent="Campaign saved.";await loadCampaigns();}catch(e){msg.textContent=e.message;}finally{button.disabled=false;}});
     async function loadDatabaseHealth(){const msg=document.getElementById("databaseHealthMessage");try{const d=await request("/api/features/admin/database-health");msg.textContent="Database connection healthy · "+new Date(d.checkedAt).toLocaleString()+" · "+d.counts.orders+" orders, "+d.counts.customers+" customers, "+d.counts.products+" products. "+d.backupStatus;}catch(e){msg.textContent="Database check unavailable: "+e.message;}}
+    document.getElementById("clearTestRecordsBtn")?.addEventListener("click", async () => {
+      const input = document.getElementById("clearTestConfirmation");
+      const message = document.getElementById("clearTestRecordsMessage");
+      const confirmation = input?.value?.trim() || "";
+      if (confirmation !== "CLEAR TEST RECORDS") {
+        message.textContent = "Type CLEAR TEST RECORDS exactly before continuing.";
+        return;
+      }
+      if (!window.confirm("Permanently clear all test orders, customer accounts and linked customer activity? Your catalogue, store settings and business expenses will be kept.")) return;
+      const button = document.getElementById("clearTestRecordsBtn");
+      button.disabled = true;
+      message.textContent = "Clearing test records...";
+      try {
+        const result = await request("/api/features/admin/clear-test-records", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmation })
+        });
+        message.textContent = result.message + " Customer accounts removed: " + result.deletedCustomers + ".";
+        input.value = "";
+        await Promise.allSettled([loadOrders(), loadCustomers(), loadDatabaseHealth()]);
+      } catch (error) {
+        message.textContent = "Could not clear test records: " + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.getElementById("refreshDatabaseHealth")?.addEventListener("click",loadDatabaseHealth);
 
     // SUPPORT TICKETS — category-aware admin queue

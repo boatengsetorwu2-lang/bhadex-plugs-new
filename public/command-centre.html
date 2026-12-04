@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>BHADEX PLUGS | Business Command Centre</title>
+<style>
+:root{--red:#ff263d;--bg:#080808;--panel:#141414;--line:#303030;--muted:#aaa;--green:#59d98a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0%,rgba(255,38,61,.14),transparent 32%),var(--bg);color:#f7f7f7;font-family:Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(8,8,8,.94);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:15px max(4%,calc((100% - 1320px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-weight:900;letter-spacing:1.5px}.brand span{color:var(--red)}a{color:#ff7887;text-decoration:none}.wrap{max-width:1320px;margin:26px auto 60px;padding:0 20px}
+.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:22px}.heading h1{margin:0;font-size:clamp(25px,4vw,36px)}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.actions{display:flex;gap:9px;flex-wrap:wrap}button{font:inherit;cursor:pointer;border:1px solid #444;border-radius:9px;padding:11px 14px;background:#202020;color:#fff;font-weight:700}button.primary{background:linear-gradient(110deg,#c9142c,var(--red));border-color:var(--red)}button:disabled{opacity:.55;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}.card{background:linear-gradient(145deg,#191919,#101010);border:1px solid var(--line);border-radius:15px;padding:19px;min-width:0;box-shadow:0 10px 30px rgba(0,0,0,.18)}.metric-label{font-size:12px;color:var(--muted)}.metric-value{font-size:clamp(21px,3vw,29px);font-weight:800;margin-top:10px;overflow-wrap:anywhere}.metric-note{font-size:11px;color:var(--muted);margin-top:7px}
+.columns{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr);gap:15px;margin-top:15px}.card h2{font-size:17px;margin:0 0 6px}.section-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:16px}
+.chart{display:grid;gap:9px;margin-top:14px}.bar-row{display:grid;grid-template-columns:76px 1fr 92px;gap:9px;align-items:center;font-size:11px}.bar-track{height:11px;border-radius:20px;background:#292929;overflow:hidden}.bar-fill{height:100%;background:linear-gradient(90deg,#b9142b,#ff4359);border-radius:20px;min-width:2px}.bar-value{text-align:right;color:#ddd;font-variant-numeric:tabular-nums}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:440px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #292929;font-size:12px}th{color:var(--muted);font-weight:600}td:last-child,th:last-child{text-align:right}.tag{display:inline-block;padding:5px 8px;border-radius:20px;background:#242424;color:#ddd;font-size:10px}
+.goal-form{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:14px}input{width:100%;min-width:0;padding:12px;background:#090909;border:1px solid #393939;color:white;border-radius:9px;font:inherit}.progress{height:12px;border-radius:20px;background:#292929;overflow:hidden;margin:12px 0}.progress>div{height:100%;width:0;background:linear-gradient(90deg,#168b4b,#5be394);border-radius:20px}
+.feed{display:grid;gap:11px}.feed-item{padding:11px 0;border-bottom:1px solid #292929}.feed-item:last-child{border:0}.feed-item strong{display:block;font-size:12px}.feed-item p{margin:5px 0;color:#bbb;font-size:12px;overflow-wrap:anywhere}.feed-item small{color:#858585;font-size:10px}
+.notice{margin:15px 0;padding:12px 14px;border-radius:10px;background:#171717;border:1px solid #333;color:#ccc;font-size:13px}.notice.error{border-color:#88303a;color:#ff9ba5}.notice.ok{border-color:#286c42;color:#8ee5ae}.empty{color:var(--muted);font-size:13px;padding:14px 0}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.columns{grid-template-columns:1fr}.wrap{padding:0 13px;margin-top:18px}.card{padding:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bar-row{grid-template-columns:65px 1fr 78px}}@media(max-width:380px){.grid{grid-template-columns:1fr}.goal-form{grid-template-columns:1fr}}
+@media print{header,.actions,.goal-form button{display:none!important}body{background:white;color:#111}.card{background:white;color:#111;border-color:#ccc;box-shadow:none;break-inside:avoid}.muted,.metric-label,.metric-note,.feed-item p,.feed-item small,th{color:#555}.bar-track{background:#ddd}.wrap{max-width:none;margin:0}.columns{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><div class="brand">BHADEX <span>PLUGS</span> · COMMAND CENTRE</div><nav class="actions"><a href="/admin.html">← Admin Dashboard</a></nav></header>
+<main class="wrap">
+<div class="heading"><div><h1>Business Command Centre</h1><p class="muted">Your sales, customers, targets and operational activity in one view.</p></div><div class="actions"><button id="refreshBtn">Refresh data</button><button id="csvBtn">Download CSV report</button><button onclick="window.print()">Print / Save PDF</button></div></div>
+<div id="notice" class="notice">Checking your admin session…</div>
+<section class="grid">
+<div class="card"><div class="metric-label">Month-to-date revenue</div><div class="metric-value" id="revenue">—</div><div class="metric-note">Paid orders only · GHS</div></div>
+<div class="card"><div class="metric-label">Paid orders this month</div><div class="metric-value" id="paidOrders">—</div><div class="metric-note">Confirmed payments</div></div>
+<div class="card"><div class="metric-label">Awaiting delivery</div><div class="metric-value" id="awaiting">—</div><div class="metric-note">Pending or processing</div></div>
+<div class="card"><div class="metric-label">Total customers</div><div class="metric-value" id="customers">—</div><div class="metric-note" id="newCustomers">— new this month</div></div>
+<div class="card"><div class="metric-label">Open support tickets</div><div class="metric-value" id="tickets">—</div><div class="metric-note" id="urgentTickets">— high priority</div></div>
+</section>
+<div class="columns">
+<section class="card"><div class="section-head"><div><h2>Sales trend</h2><p class="muted">Daily paid revenue over the last 30 days.</p></div><span class="tag">GHS</span></div><div id="salesChart" class="chart"><div class="empty">Loading sales…</div></div></section>
+<section class="card"><h2>Monthly sales goal</h2><p class="muted">Set a target and monitor month-to-date progress.</p><div class="metric-value" id="goalTarget">Not set</div><div class="progress"><div id="goalProgress"></div></div><p class="muted" id="goalText">Set a monthly target below.</p><form id="goalForm" class="goal-form"><input id="goalInput" type="number" min="1" step="0.01" placeholder="Target amount in GHS" required><button class="primary" type="submit">Save goal</button></form><p class="muted" id="goalNote"></p></section>
+</div>
+<div class="columns">
+<section class="card"><div class="section-head"><div><h2>Top products</h2><p class="muted">Best-performing products this month.</p></div><a href="/admin.html">Manage</a></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Orders</th><th>Revenue</th></tr></thead><tbody id="productsBody"><tr><td colspan="3">Loading…</td></tr></tbody></table></div></section>
+<section class="card"><h2>Customer snapshot</h2><p class="muted">Customer relationship overview.</p><div class="metric-value" id="customerTotal">—</div><p class="muted">Registered customers</p><div class="metric-note" id="customerGrowth">—</div><p style="margin-top:16px"><a href="/admin.html">Open customer management →</a></p></section>
+</div>
+<div class="columns">
+<section class="card"><h2>Admin activity log</h2><p class="muted">Recent changes recorded by the admin system.</p><div class="feed" id="auditFeed"><div class="empty">Loading activity…</div></div></section>
+<section class="card"><h2>Operations snapshot</h2><p class="muted">Current order and support workload.</p><div class="feed" id="operations"><div class="empty">Loading operations…</div></div><p class="muted" style="margin-top:14px">Revenue is gross paid-order revenue. It is not net profit and excludes provider fees, taxes and costs not recorded in the Business Centre.</p></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let reportData=null;
+const money=n=>'GH₵ '+Number(n||0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const safeDate=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleString();};
+function notice(message,type=''){const n=$('notice');n.textContent=message;n.className='notice '+type;}
+function node(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;}
+function feed(container,items,empty){container.replaceChildren();if(!items.length){container.append(node('div','empty',empty));return;}items.forEach(item=>{const box=node('div','feed-item');box.append(node('strong','',item.title));if(item.body)box.append(node('p','',item.body));if(item.date)box.append(node('small','',safeDate(item.date)));container.append(box);});}
+async function load(){
+ $('refreshBtn').disabled=true;notice('Loading business data…');
+ try{
+  const session=await fetch('/api/admin/session',{credentials:'same-origin'});
+  if(!session.ok){notice('Your admin session is not active. Please sign in to the Admin Dashboard first.','error');return;}
+  const response=await fetch('/api/features/admin/command-centre',{credentials:'same-origin'});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to load command centre.');
+  reportData=data;const s=data.sales||{},c=data.customers||{},sp=data.support||{};
+  $('revenue').textContent=money(s.revenue);$('paidOrders').textContent=Number(s.paid_orders||0).toLocaleString();
+  $('awaiting').textContent=Number(s.awaiting_delivery||0).toLocaleString();
+  $('customers').textContent=Number(c.total_customers||0).toLocaleString();
+  $('newCustomers').textContent=Number(c.new_this_month||0)+' new this month';
+  $('tickets').textContent=Number(sp.open_tickets||0).toLocaleString();
+  $('urgentTickets').textContent=Number(sp.high_priority||0)+' high priority';
+  $('customerTotal').textContent=Number(c.total_customers||0).toLocaleString();
+  $('customerGrowth').textContent=Number(c.new_this_month||0)+' new customer accounts this month';
+  drawChart(data.daily||[]);drawProducts(data.topProducts||[]);
+  const target=data.goal?Number(data.goal.target_amount):0, revenue=Number(s.revenue||0);
+  $('goalTarget').textContent=target?money(target):'Not set';
+  $('goalInput').value=target||'';
+  const pct=target?Math.min(100,revenue/target*100):0;
+  $('goalProgress').style.width=pct+'%';
+  $('goalText').textContent=target?money(revenue)+' of '+money(target)+' · '+pct.toFixed(1)+'% reached':'Set a monthly target below.';
+  $('goalNote').textContent=data.goal?.note||'';
+  feed($('auditFeed'),(data.audit||[]).map(x=>({title:x.action||'Admin action',body:[x.actor,x.details].filter(Boolean).join(' · '),date:x.created_at})),'No admin activity has been recorded yet.');
+  feed($('operations'),[
+   {title:Number(s.awaiting_delivery||0)+' orders awaiting delivery',body:'Pending or processing orders'},
+   {title:Number(s.delivered_orders||0)+' orders delivered this month',body:'Delivery completion count'},
+   {title:Number(sp.open_tickets||0)+' support tickets open',body:Number(sp.high_priority||0)+' marked high priority'}
+  ],'No operational data available.');
+  notice('Command Centre updated successfully.','ok');
+ }catch(error){notice(error.message||'Something went wrong while loading data.','error');}
+ finally{$('refreshBtn').disabled=false;}
+}
+function drawChart(rows){
+ const chart=$('salesChart');chart.replaceChildren();if(!rows.length){chart.append(node('div','empty','No paid sales recorded in this period.'));return;}
+ const max=Math.max(1,...rows.map(r=>Number(r.revenue||0)));
+ rows.forEach(r=>{const row=node('div','bar-row');row.append(node('span','',String(r.day||'').slice(5)));const track=node('div','bar-track');const fill=node('div','bar-fill');fill.style.width=(Number(r.revenue||0)/max*100)+'%';track.append(fill);row.append(track);row.append(node('span','bar-value',money(r.revenue).replace('GH₵ ','GH₵')));chart.append(row);});
+}
+function drawProducts(rows){const body=$('productsBody');body.replaceChildren();if(!rows.length){const tr=node('tr');const td=node('td','','No paid product sales this month.');td.colSpan=3;tr.append(td);body.append(tr);return;}rows.forEach(p=>{const tr=node('tr');tr.append(node('td','',p.product||'—'),node('td','',String(p.orders||0)),node('td','',money(p.revenue)));body.append(tr);});}
+$('refreshBtn').addEventListener('click',load);
+$('goalForm').addEventListener('submit',async e=>{e.preventDefault();const target=Number($('goalInput').value);if(!Number.isFinite(target)||target<=0){notice('Enter a valid target amount.','error');return;}const btn=$('goalForm').querySelector('button');btn.disabled=true;try{const r=await fetch('/api/features/admin/business-goal',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetAmount:target})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not save goal.');notice('Monthly sales goal saved.','ok');await load();}catch(err){notice(err.message,'error');}finally{btn.disabled=false;}});
+$('csvBtn').addEventListener('click',()=>{if(!reportData){notice('Load the report before exporting.','error');return;}const rows=[['Section','Name','Orders','Revenue GHS'],['Summary','Paid orders',reportData.sales?.paid_orders||0,''],['Summary','Month revenue','',reportData.sales?.revenue||0],...(reportData.daily||[]).map(x=>['Daily sales',x.day,x.orders,x.revenue]),...(reportData.topProducts||[]).map(x=>['Top product',x.product,x.orders,x.revenue])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='bhadex-business-report.csv';a.click();URL.revokeObjectURL(url);});
+load();
+</script>
+</body></html>

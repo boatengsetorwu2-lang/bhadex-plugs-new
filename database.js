@@ -468,6 +468,17 @@ async function initializeDatabase() {
       ON business_expenses(expense_date DESC, id DESC);
   `);
 
+  // Owner-managed monthly sales targets for the Business Command Centre.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS business_goals (
+      id BIGSERIAL PRIMARY KEY,
+      period_start DATE NOT NULL UNIQUE,
+      target_amount NUMERIC(12,2) NOT NULL CHECK (target_amount > 0),
+      note VARCHAR(500) NOT NULL DEFAULT '',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
   console.log("BHADEX PLUGS database initialized.");
 }
 

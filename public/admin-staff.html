@@ -113,9 +113,15 @@
         card.appendChild(inviteBox);
       }
       await loadStaff();
-      await loadApplications();
-      if (status === "APPROVED" && data.inviteUrl) {
-        $("applicationsMsg").textContent = data.message + " The setup link is shown on the application card.";
+      if (status === "APPROVED") {
+        const approveButton = card?.querySelector("button");
+        if (approveButton) {
+          approveButton.textContent = "Staff account created";
+          approveButton.disabled = true;
+        }
+        if (data.inviteUrl) {
+          $("applicationsMsg").textContent = data.message + " The setup link is shown on the application card.";
+        }
       }
     } catch (error) {
       $("applicationsMsg").textContent = error.message;

@@ -1868,6 +1868,10 @@ app.patch("/api/admin/staff-applications/:id", requireAdmin, async (req, res) =>
         const rawToken = crypto.randomBytes(32).toString("hex");
         const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
         await client.query(
+          "UPDATE staff_setup_tokens SET used_at=NOW() WHERE staff_id=$1 AND used_at IS NULL AND expires_at>NOW()",
+          [staff.id]
+        );
+        await client.query(
           "INSERT INTO staff_setup_tokens (staff_id, token_hash, expires_at) VALUES ($1,$2,NOW()+INTERVAL '24 hours')",
           [staff.id, tokenHash]
         );

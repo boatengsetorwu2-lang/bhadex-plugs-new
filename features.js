@@ -1687,9 +1687,9 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       const frequency=String(req.body?.frequency||"WEEKLY").toUpperCase();
       if(email&&!validEmail(email))return res.status(400).json({error:"Enter a valid report email address."});
       if(!["DAILY","WEEKLY","MONTHLY","OFF"].includes(frequency))return res.status(400).json({error:"Choose a valid report frequency."});
-      await pool.query(\`INSERT INTO business_report_settings(id,report_email,frequency)
+      await pool.query(`INSERT INTO business_report_settings(id,report_email,frequency)
         VALUES(1,$1,$2) ON CONFLICT(id) DO UPDATE SET report_email=EXCLUDED.report_email,
-        frequency=EXCLUDED.frequency,updated_at=NOW()\`,[email||null,frequency]);
+        frequency=EXCLUDED.frequency,updated_at=NOW()`,[email||null,frequency]);
       await logAdminActivity(req,"Business report settings updated",frequency+" · "+(email||"No email"));
       res.json({success:true,message:"Business report settings saved."});
     }catch(error){res.status(500).json({error:"Unable to save report settings."});}
@@ -1702,21 +1702,21 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       if(from&&to&&from>to)return res.status(400).json({error:"The start date must be before the end date."});
       const values=[from,to];
       const [summary,daily,expenses]=await Promise.all([
-        pool.query(\`SELECT COUNT(*) FILTER(WHERE o.status='PAID')::int AS paid_orders,
+        pool.query(`SELECT COUNT(*) FILTER(WHERE o.status='PAID')::int AS paid_orders,
           COALESCE(SUM(o.amount) FILTER(WHERE o.status='PAID'),0)::numeric(12,2) AS gross_sales,
           COUNT(*) FILTER(WHERE o.status<>'PAID')::int AS unpaid_orders
           FROM orders o WHERE ($1::date IS NULL OR o.created_at >= $1::date)
-          AND ($2::date IS NULL OR o.created_at < ($2::date + INTERVAL '1 day'))\`,values),
-        pool.query(\`SELECT TO_CHAR(o.created_at::date,'YYYY-MM-DD') AS day,
+          AND ($2::date IS NULL OR o.created_at < ($2::date + INTERVAL '1 day'))`,values),
+        pool.query(`SELECT TO_CHAR(o.created_at::date,'YYYY-MM-DD') AS day,
           COUNT(*) FILTER(WHERE o.status='PAID')::int AS paid_orders,
           COALESCE(SUM(o.amount) FILTER(WHERE o.status='PAID'),0)::numeric(12,2) AS revenue
           FROM orders o WHERE ($1::date IS NULL OR o.created_at >= $1::date)
           AND ($2::date IS NULL OR o.created_at < ($2::date + INTERVAL '1 day'))
-          GROUP BY o.created_at::date ORDER BY o.created_at::date\`,values),
-        pool.query(\`SELECT COALESCE(SUM(amount),0)::numeric(12,2) AS total_expenses,
+          GROUP BY o.created_at::date ORDER BY o.created_at::date`,values),
+        pool.query(`SELECT COALESCE(SUM(amount),0)::numeric(12,2) AS total_expenses,
           COUNT(*)::int AS expense_count FROM business_expenses
           WHERE ($1::date IS NULL OR expense_date >= $1::date)
-          AND ($2::date IS NULL OR expense_date <= $2::date)\`,values)
+          AND ($2::date IS NULL OR expense_date <= $2::date)`,values)
       ]);
       const sales=summary.rows[0],cost=expenses.rows[0];
       res.json({from,to,summary:{...sales,...cost,
@@ -1734,14 +1734,13 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     if(shouldCheckRenewals)lastScheduledRunDay=dayKey;
     try{
       if(shouldCheckRenewals){
-      const candidates=await pool.query(\`SELECT o.reference,o.customer_email,o.product,o.package,o.delivered_at,
+      const candidates=await pool.query(`SELECT o.reference,o.customer_email,o.product,o.package,o.delivered_at,
         COALESCE(p.renewal_reminders,TRUE) AS renewal_reminders
         FROM orders o LEFT JOIN customers c ON LOWER(c.email)=LOWER(o.customer_email)
         LEFT JOIN customer_notification_preferences p ON p.customer_id=c.id
         WHERE o.status='PAID' AND o.fulfillment_status='DELIVERED' AND o.delivered_at IS NOT NULL
           AND o.customer_email IS NOT NULL AND COALESCE(p.renewal_reminders,TRUE)=TRUE
-          AND o.package IN ('1 Month','3 Months','1 Year')
-          AND NOT EXISTS(SELECT 1 FROM subscription_renewal_reminders x WHERE x.order_reference=o.reference)\`);
+          AND o.package IN ('1 Month','3 Months','1 Year')`);
       for(const order of candidates.rows){
         const expiry=new Date(order.delivered_at);
         if(order.package==="1 Month")expiry.setMonth(expiry.getMonth()+1);
@@ -1754,17 +1753,17 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
         if(alreadySent.rowCount)continue;
         if(!process.env.RESEND_API_KEY||!process.env.RESEND_FROM_EMAIL)continue;
         const safe=v=>escapeEmailHtml(v);
-        const base=(process.env.BASE_URL||"https://bhadex-plugs.onrender.com").replace(/\\/$/,"");
+        const base=(process.env.BASE_URL||"https://bhadex-plugs.onrender.com").replace(/\/$/,"");
         try{
           await axios.post("https://api.resend.com/emails",{
             from:process.env.RESEND_FROM_EMAIL,to:[order.customer_email],
             subject:"Your BHADEX PLUGS subscription is nearing its estimated expiry",
-            html:\`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#222">
+            html:`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#222">
               <h2 style="color:#d71920">BHADEX PLUGS</h2><h3>Subscription renewal reminder</h3>
-              <p>Hello, your <strong>\${safe(order.product)}</strong> subscription (\${safe(order.package)}) is estimated to expire in <strong>\${days} day(s)</strong>.</p>
-              <p>Order reference: \${safe(order.reference)}</p><p>Estimated expiry: \${expiry.toLocaleDateString("en-GB",{timeZone:"UTC"})}</p>
-              <p><a href="\${base}/marketplace.html">Visit the marketplace to place a new order</a></p>
-              <p>This is a reminder only. It does not renew your subscription automatically. Expiry is estimated from delivery date and package duration; please confirm access dates with your provider.</p></div>\`
+              <p>Hello, your <strong>${safe(order.product)}</strong> subscription (${safe(order.package)}) is estimated to expire in <strong>${days} day(s)</strong>.</p>
+              <p>Order reference: ${safe(order.reference)}</p><p>Estimated expiry: ${expiry.toLocaleDateString("en-GB",{timeZone:"UTC"})}</p>
+              <p><a href="${base}/marketplace.html">Visit the marketplace to place a new order</a></p>
+              <p>This is a reminder only. It does not renew your subscription automatically. Expiry is estimated from delivery date and package duration; please confirm access dates with your provider.</p></div>`
           },{headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"}});
           await pool.query("INSERT INTO subscription_renewal_reminders(order_reference,days_before) VALUES($1,$2) ON CONFLICT DO NOTHING",[order.reference,days]);
         }catch(emailError){console.error("Renewal reminder email failed:",emailError.response?.data||emailError.message);}
@@ -1794,24 +1793,24 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       if(setting.last_sent_key===key)return;
       const start=from.toISOString().slice(0,10),finish=to.toISOString().slice(0,10);
       const [sales,expenses]=await Promise.all([
-        pool.query(\`SELECT COUNT(*) FILTER(WHERE status='PAID')::int AS paid_orders,
+        pool.query(`SELECT COUNT(*) FILTER(WHERE status='PAID')::int AS paid_orders,
           COALESCE(SUM(amount) FILTER(WHERE status='PAID'),0)::numeric(12,2) AS gross_sales
-          FROM orders WHERE created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')\`,[start,finish]),
-        pool.query(\`SELECT COALESCE(SUM(amount),0)::numeric(12,2) AS total_expenses,COUNT(*)::int AS expense_count
-          FROM business_expenses WHERE expense_date BETWEEN $1::date AND $2::date\`,[start,finish])
+          FROM orders WHERE created_at >= $1::date AND created_at < ($2::date + INTERVAL '1 day')`,[start,finish]),
+        pool.query(`SELECT COALESCE(SUM(amount),0)::numeric(12,2) AS total_expenses,COUNT(*)::int AS expense_count
+          FROM business_expenses WHERE expense_date BETWEEN $1::date AND $2::date`,[start,finish])
       ]);
       const gross=Number(sales.rows[0].gross_sales),cost=Number(expenses.rows[0].total_expenses);
       const money=n=>"GHS "+Number(n||0).toFixed(2);
       await axios.post("https://api.resend.com/emails",{
         from:process.env.RESEND_FROM_EMAIL,to:[setting.report_email],
         subject:"BHADEX PLUGS "+label+" Business Report · "+start+" to "+finish,
-        html:\`<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#222">
-          <h2 style="color:#d71920">BHADEX PLUGS</h2><h3>\${label} Business Report</h3><p>\${start} to \${finish}</p>
-          <p>Paid orders: <strong>\${sales.rows[0].paid_orders}</strong></p><p>Gross paid sales: <strong>\${money(gross)}</strong></p>
-          <p>Recorded expenses: <strong>\${money(cost)}</strong> (\${expenses.rows[0].expense_count} entries)</p>
-          <p>Estimated net: <strong>\${money(gross-cost)}</strong></p>
+        html:`<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#222">
+          <h2 style="color:#d71920">BHADEX PLUGS</h2><h3>${label} Business Report</h3><p>${start} to ${finish}</p>
+          <p>Paid orders: <strong>${sales.rows[0].paid_orders}</strong></p><p>Gross paid sales: <strong>${money(gross)}</strong></p>
+          <p>Recorded expenses: <strong>${money(cost)}</strong> (${expenses.rows[0].expense_count} entries)</p>
+          <p>Estimated net: <strong>${money(gross-cost)}</strong></p>
           <p>Estimated net is gross sales minus recorded expenses only; it excludes provider fees, taxes and costs not recorded in Business Centre.</p>
-          <p><a href="\${(process.env.BASE_URL||"https://bhadex-plugs.onrender.com").replace(/\\/$/,"")}/command-centre.html">Open Business Command Centre</a></p></div>\`
+          <p><a href="${(process.env.BASE_URL||"https://bhadex-plugs.onrender.com").replace(/\/$/,"")}/command-centre.html">Open Business Command Centre</a></p></div>`
       },{headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"}});
       await pool.query("UPDATE business_report_settings SET last_sent_key=$1,updated_at=NOW() WHERE id=1",[key]);
     }catch(error){console.error("Scheduled business job failed:",error.response?.data||error.message);lastScheduledRunDay="";}

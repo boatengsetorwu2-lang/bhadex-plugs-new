@@ -1828,7 +1828,7 @@ app.patch("/api/admin/staff-applications/:id", requireAdmin, async (req, res) =>
 
     await client.query("BEGIN");
     const applicationResult = await client.query(
-      "SELECT id, customer_name, customer_email, desired_role, status FROM staff_applications WHERE id=$1 FOR UPDATE",
+      "SELECT id, customer_id, customer_name, customer_email, desired_role, status FROM staff_applications WHERE id=$1 FOR UPDATE",
       [id]
     );
     if (!applicationResult.rows.length) {
@@ -1842,7 +1842,6 @@ app.patch("/api/admin/staff-applications/:id", requireAdmin, async (req, res) =>
     );
 
     let staff = null;
-    let inviteUrl = null;
     if (status === "APPROVED") {
       const email = String(application.customer_email || "").trim().toLowerCase();
       const existing = await client.query(
@@ -1872,8 +1871,17 @@ app.patch("/api/admin/staff-applications/:id", requireAdmin, async (req, res) =>
           "INSERT INTO staff_setup_tokens (staff_id, token_hash, expires_at) VALUES ($1,$2,NOW()+INTERVAL '24 hours')",
           [staff.id, tokenHash]
         );
-        const baseUrl = String(process.env.BASE_URL || "https://bhadex-plugs.onrender.com").replace(/\/$/, "");
-        inviteUrl = baseUrl + "/staff-setup.html?token=" + encodeURIComponent(rawToken);
+        await client.query(
+          `INSERT INTO customer_notifications
+             (customer_id, title, message, notification_type, reference)
+           VALUES ($1, $2, $3, 'STAFF_INVITATION', $4)`,
+          [
+            application.customer_id,
+            "Your BHADEX PLUGS staff application was approved",
+            "Your staff account is ready. Open the secure setup link below to create your password. This link expires in 24 hours and can only be used once.",
+            rawToken
+          ]
+        );
       }
     }
 
@@ -1881,10 +1889,9 @@ app.patch("/api/admin/staff-applications/:id", requireAdmin, async (req, res) =>
     return res.json({
       application: updated.rows[0],
       message: status === "APPROVED"
-        ? (staff?.active ? "Application approved and staff account created." : "Application approved. The existing staff account is disabled; enable it before use.")
+        ? (staff?.active ? "Application approved. The staff account was created and a setup link was sent to the customer account inbox." : "Application approved, but the existing staff account is disabled. Enable it in Staff Management before the applicant can sign in.")
         : "Application declined.",
       staff: staff ? { id: staff.id, name: staff.name, email: staff.email, role: staff.role, active: staff.active } : null,
-      inviteUrl
     });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});

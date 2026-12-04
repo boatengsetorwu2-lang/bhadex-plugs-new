@@ -695,6 +695,13 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function requireStaff(req, res, next) {
+  if (!req.session || !req.session.isStaff || !req.session.staffId) {
+    return res.status(401).json({ error: "Please log in to the staff portal." });
+  }
+  next();
+}
+
 function adminPushConfigured() {
   return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT);
 }
@@ -1706,6 +1713,138 @@ app.post("/api/customer/logout", requireCustomer, (req, res) => {
   });
 });
 
+// STAFF ACCOUNTS: owner-only management. Staff accounts are restricted to fulfilment routes.
+app.get("/api/admin/staff", requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT id, name, email, role, active, created_at FROM staff_accounts ORDER BY created_at DESC"
+    );
+    return res.json({ staff: result.rows });
+  } catch (error) {
+    console.error("Staff list error:", error.message);
+    return res.status(500).json({ error: "Unable to load staff accounts." });
+  }
+});
+
+app.post("/api/admin/staff", requireAdmin, async (req, res) => {
+  try {
+    const name = String(req.body?.name || "").trim().slice(0, 100);
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = req.body?.password;
+    if (!name || !validEmail(email) || typeof password !== "string" || password.length < 12 || password.length > 128) {
+      return res.status(400).json({ error: "Enter a name, valid email and a password of 12–128 characters." });
+    }
+    const passwordHash = await hashCustomerPassword(password);
+    const result = await pool.query(
+      `INSERT INTO staff_accounts (name, email, password_hash, role, active)
+       VALUES ($1, $2, $3, 'FULFILMENT', TRUE)
+       RETURNING id, name, email, role, active, created_at`,
+      [name, email, passwordHash]
+    );
+    return res.status(201).json({ staff: result.rows[0] });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "A staff account with that email already exists." });
+    console.error("Staff create error:", error.message);
+    return res.status(500).json({ error: "Unable to create staff account." });
+  }
+});
+
+app.patch("/api/admin/staff/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1 || typeof req.body?.active !== "boolean") {
+      return res.status(400).json({ error: "Choose a valid staff account and active status." });
+    }
+    const result = await pool.query(
+      "UPDATE staff_accounts SET active = $1, updated_at = NOW() WHERE id = $2 RETURNING id, name, email, role, active",
+      [req.body.active, id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: "Staff account not found." });
+    return res.json({ staff: result.rows[0] });
+  } catch (error) {
+    console.error("Staff update error:", error.message);
+    return res.status(500).json({ error: "Unable to update staff account." });
+  }
+});
+
+// STAFF LOGIN AND LIMITED FULFILMENT WORKSPACE.
+app.post("/api/staff/login", loginLimiter, async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = req.body?.password;
+    if (!validEmail(email) || typeof password !== "string" || password.length > 128) {
+      return res.status(400).json({ error: "Enter your staff email and password." });
+    }
+    const result = await pool.query(
+      "SELECT id, name, email, password_hash, role FROM staff_accounts WHERE email = $1 AND active = TRUE LIMIT 1",
+      [email]
+    );
+    if (!result.rows.length || !(await verifyCustomerPassword(password, result.rows[0].password_hash))) {
+      return res.status(401).json({ error: "Email or password is incorrect." });
+    }
+    const staff = result.rows[0];
+    req.session.regenerate(error => {
+      if (error) return res.status(500).json({ error: "Unable to create staff session." });
+      req.session.isStaff = true;
+      req.session.staffId = staff.id;
+      req.session.staffRole = staff.role;
+      req.session.cookie.maxAge = 4 * 60 * 60 * 1000;
+      req.session.save(saveError => {
+        if (saveError) return res.status(500).json({ error: "Unable to save staff session." });
+        return res.json({ success: true, staff: { name: staff.name, role: staff.role } });
+      });
+    });
+  } catch (error) {
+    console.error("Staff login error:", error.message);
+    return res.status(500).json({ error: "Unable to log in." });
+  }
+});
+
+app.post("/api/staff/logout", requireStaff, (req, res) => {
+  req.session.destroy(error => {
+    if (error) return res.status(500).json({ error: "Unable to log out." });
+    res.clearCookie("connect.sid");
+    return res.json({ success: true });
+  });
+});
+
+app.get("/api/staff/orders", requireStaff, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT reference, product, package, fulfillment_status, created_at
+       FROM orders WHERE status = 'PAID' AND fulfillment_status IN ('PENDING','PROCESSING')
+       ORDER BY created_at ASC LIMIT 100`
+    );
+    return res.json({ orders: result.rows });
+  } catch (error) {
+    console.error("Staff orders error:", error.message);
+    return res.status(500).json({ error: "Unable to load fulfilment queue." });
+  }
+});
+
+app.patch("/api/staff/orders/:reference/status", requireStaff, async (req, res) => {
+  try {
+    const reference = String(req.params.reference || "").trim().slice(0, 100);
+    const status = String(req.body?.status || "").toUpperCase();
+    if (!reference || !["PROCESSING", "DELIVERED"].includes(status)) {
+      return res.status(400).json({ error: "Choose PROCESSING or DELIVERED." });
+    }
+    const result = await pool.query(
+      `UPDATE orders SET fulfillment_status = $1,
+       delivered_at = CASE WHEN $1 = 'DELIVERED' THEN COALESCE(delivered_at, NOW()) ELSE delivered_at END,
+       fulfillment_updated_at = NOW(), updated_at = NOW()
+       WHERE reference = $2 AND status = 'PAID'
+       RETURNING reference, product, package, fulfillment_status`,
+      [status, reference]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: "Paid order not found." });
+    return res.json({ order: result.rows[0] });
+  } catch (error) {
+    console.error("Staff order update error:", error.message);
+    return res.status(500).json({ error: "Unable to update order status." });
+  }
+});
+
 // ADMIN LOGIN
 app.post("/api/admin/login", loginLimiter, async (req, res) => {
   try {
@@ -2514,6 +2653,17 @@ async function startServer() {
 
     await pool.query(`ALTER TABLE customers ADD COLUMN IF NOT EXISTS profile_image TEXT`);
     await pool.query(`CREATE TABLE IF NOT EXISTS customer_email_changes (customer_id BIGINT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE, new_email VARCHAR(255) NOT NULL, code_hash VARCHAR(64) NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), expires_at TIMESTAMPTZ NOT NULL)`);
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS staff_accounts (
+      id BIGSERIAL PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(255) NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role VARCHAR(30) NOT NULL DEFAULT 'FULFILMENT' CHECK (role = 'FULFILMENT'),
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
 
     await pool.query(`CREATE TABLE IF NOT EXISTS loyalty_redemptions (
       reference VARCHAR(100) PRIMARY KEY,

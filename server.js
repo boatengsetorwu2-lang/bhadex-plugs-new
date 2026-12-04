@@ -812,6 +812,9 @@ function createCustomerSession(req, res, customer) {
       });
     }
 
+    // Keep customer accounts signed in on this device for up to 30 days.
+    // The existing explicit logout endpoint still destroys the session.
+    req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
     req.session.customerId = customer.id;
 
     req.session.save(saveError => {

@@ -23,10 +23,10 @@ Digital subscription marketplace built with Node.js, Express, PostgreSQL and Pay
 - Basic SEO metadata, favicon, robots.txt and sitemap.xml.
 
 ## Important operational notes
-- Keep Paystack in Test Mode while testing.
-- A refund request status update does not issue a refund. Actual refunds must be completed separately in the payment provider.
+- Keep Paystack in Test Mode while testing. Do not switch to live payments without appropriate adult review and an operational readiness check.
+- A refund request status update does not issue a refund. Marking a request COMPLETED now requires explicit confirmation that the payment provider processed the refund; the app only records the confirmation and audit event.
 - Gift cards are generated as records/codes only and are not automatically redeemed at checkout.
-- Referral codes are generated for customer accounts, but referral attribution and referral rewards are not enabled yet.
+- Referral attribution is recorded at registration. Referral rewards are issued once, after the referred customer's first qualifying paid order is marked delivered; both accounts receive 100 points. Test this flow before relying on it.
 - Social links in the marketplace footer are generic placeholders; replace them with the official BHADEX PLUGS profile URLs before launch.
 - Product management in this release controls visibility and availability. It does not edit prices or create new catalogue items.
 - Order timeline entries are based on the order and current fulfilment timestamps available in the existing database.
@@ -46,4 +46,4 @@ Customer registration and email verification, login, password reset/change, acco
 - The service worker caches only public storefront pages and static assets; it bypasses API responses and private account, payment, login and admin pages.
 - Price changes made through the product management centre are used by server-side payment validation. Paystack checkout remains in the existing configured mode; keep testing in sandbox until an authorized adult reviews any future launch.
 - Database health checks do not verify provider backups. Confirm backup configuration with the database host.
-- Staff roles are not enabled: the current admin authentication is a single owner credential. Do not share it. Separate staff identities and server-enforced permission checks are required before staff accounts can be added.
+- Separate staff accounts are available through the owner-only staff management page. FULFILMENT staff can update paid-order fulfilment statuses; MANAGER staff can also view team performance and activity. The owner retains account management and all other admin access. Test permissions before creating real staff accounts.

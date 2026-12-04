@@ -1626,12 +1626,10 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
   // BUSINESS CENTRE: owner-only expense records and net sales summary.
   router.get("/admin/business-centre", requireAdmin, async (req, res) => {
     try {
-      const from = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(req.query.from || "")) ? req.query.from : null;
-      const to = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(req.query.to || "")) ? req.query.to : null;
-      const values = [];
-      let where = "WHERE o.status = 'PAID'";
-      if (from) { values.push(from); where += ` AND o.created_at >= $\u007bvalues.length\u007d::date`; }
-      if (to) { values.push(to); where += ` AND o.created_at < ($\u007bvalues.length\u007d::date + INTERVAL '1 day')`; }
+      const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || "")) ? req.query.from : null;
+      const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to || "")) ? req.query.to : null;
+      const values = [from, to];
+      const where = "WHERE o.status = 'PAID' AND ($1::date IS NULL OR o.created_at >= $1::date) AND ($2::date IS NULL OR o.created_at < ($2::date + INTERVAL '1 day'))";
       const [sales, expenses] = await Promise.all([
         pool.query(`SELECT COUNT(*)::int AS paid_orders, COALESCE(SUM(amount),0)::numeric(12,2) AS gross_sales
           FROM orders o ${where}`, values),

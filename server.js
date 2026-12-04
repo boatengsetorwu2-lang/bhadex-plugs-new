@@ -1801,11 +1801,13 @@ app.post("/api/customer/staff-application", requireCustomer, async (req, res) =>
 app.get("/api/admin/staff-applications", requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, customer_id, customer_name, customer_email, experience, availability, message,
-              status, admin_note, created_at, updated_at
-       FROM staff_applications ORDER BY
-         CASE status WHEN 'PENDING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END,
-         created_at DESC`
+      `SELECT a.id, a.customer_id, a.customer_name, a.customer_email, a.experience, a.availability, a.message,
+              a.status, a.admin_note, a.created_at, a.updated_at,
+              (s.id IS NOT NULL) AS has_staff, COALESCE(s.active, FALSE) AS staff_active
+       FROM staff_applications a
+       LEFT JOIN staff_accounts s ON LOWER(s.email)=LOWER(a.customer_email)
+       ORDER BY CASE a.status WHEN 'PENDING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END,
+         a.created_at DESC`
     );
     return res.json({ applications: result.rows });
   } catch (error) {

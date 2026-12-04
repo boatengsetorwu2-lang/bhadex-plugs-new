@@ -1044,7 +1044,8 @@
 
       const current = document.createElement("div");
       current.className = "admin-current-section";
-      current.innerHTML = '<h2 id="adminCurrentTitle">Overview</h2><span class="muted">Choose a section to view its tools.</span>';
+      current.innerHTML = '<button type="button" id="adminBackToMenu" class="secondary" style="display:none;margin-bottom:12px">← Back to Admin Menu</button><h2 id="adminCurrentTitle">Overview</h2><span class="muted" id="adminCurrentHint">Choose a section to view its tools.</span>';
+      const backButton = current.querySelector("#adminBackToMenu");
 
       const content = document.createElement("div");
       content.id = "adminSectionContent";
@@ -1078,13 +1079,21 @@
       });
 
       function showSection(title, panel, button) {
-        if (notificationPanel) notificationPanel.classList.toggle("hidden", Boolean(panel));
-        if (statsPanel) statsPanel.classList.toggle("hidden", Boolean(panel));
+        const isOverview = !panel;
+        nav.classList.toggle("hidden", !isOverview);
+        backButton.style.display = isOverview ? "none" : "inline-flex";
+        document.getElementById("adminCurrentHint").textContent = isOverview
+          ? "Choose a section to view its tools."
+          : "You are viewing this admin section.";
+        if (notificationPanel) notificationPanel.classList.toggle("hidden", !isOverview);
+        if (statsPanel) statsPanel.classList.toggle("hidden", !isOverview);
         panels.forEach(item => item.classList.toggle("hidden", item !== panel));
         nav.querySelectorAll(".admin-nav-button").forEach(item => item.classList.toggle("active", item === button));
         document.getElementById("adminCurrentTitle").textContent = title;
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
 
+      backButton.addEventListener("click", () => showSection("Overview", null, overviewButton));
       overviewButton.addEventListener("click", () => showSection("Overview", null, overviewButton));
 
       categories.forEach(category => {

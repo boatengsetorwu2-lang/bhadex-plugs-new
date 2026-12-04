@@ -977,16 +977,6 @@
         <h3>Product Questions</h3><p id="questionsAdminMessage" class="muted">Loading questions...</p><div id="adminQuestionsList" class="inventory-list"></div>
       </section>
 
-      <!-- REFUND MANAGEMENT -->
-      <section class="panel" id="refundManagementPanel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-          <div><h2>Refund Management</h2><p class="muted">Review customer requests. Approval does not send money; process any refund separately with the payment provider.</p></div>
-          <button type="button" class="secondary" id="refreshRefundsBtn">Refresh Requests</button>
-        </div>
-        <p id="refundsMessage" class="message" aria-live="polite">Refund requests load after login.</p>
-        <div id="refundRequestsList"></div>
-      </section>
-
       <!-- ORDER DETAILS MODAL -->
       <div
         id="orderDetailsModal"
@@ -1008,6 +998,16 @@
       </div>
 
     </section>
+      <!-- REFUND MANAGEMENT -->
+      <section class="panel" id="refundManagementPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div><h2>Refund Management</h2><p class="muted">Review customer requests. Approval does not send money; process any refund separately with the payment provider.</p></div>
+          <button type="button" class="secondary" id="refreshRefundsBtn">Refresh Requests</button>
+        </div>
+        <p id="refundsMessage" class="message" aria-live="polite">Refund requests load after login.</p>
+        <div id="refundRequestsList"></div>
+      </section>
+
   </div>
 
   <script>

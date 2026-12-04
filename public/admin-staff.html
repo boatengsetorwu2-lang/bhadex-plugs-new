@@ -85,33 +85,6 @@
       });
       const data = await readResponse(response);
       $("applicationsMsg").textContent = data.message || ("Application " + status.toLowerCase() + ".");
-      if (status === "APPROVED" && data.inviteUrl && card) {
-        const inviteBox = document.createElement("div");
-        inviteBox.style.cssText = "padding:12px;border:1px solid #ff263d;border-radius:9px;display:grid;gap:8px";
-        const title = document.createElement("strong");
-        title.textContent = "Staff account created · " + (data.staff?.role || "FULFILMENT");
-        const help = document.createElement("p");
-        help.className = "muted";
-        help.textContent = "Copy this private, one-time setup link and send it to " + (data.staff?.email || "the applicant") + ". It expires in 24 hours.";
-        const link = document.createElement("input");
-        link.readOnly = true;
-        link.value = data.inviteUrl;
-        const copy = document.createElement("button");
-        copy.type = "button";
-        copy.textContent = "Copy staff setup link";
-        copy.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(link.value);
-            copy.textContent = "Copied";
-          } catch (_) {
-            link.focus();
-            link.select();
-            copy.textContent = "Select and copy the link";
-          }
-        });
-        inviteBox.append(title, help, link, copy);
-        card.appendChild(inviteBox);
-      }
       await loadStaff();
       if (status === "APPROVED") {
         const approveButton = card?.querySelector("button");
@@ -119,9 +92,7 @@
           approveButton.textContent = "Staff account created";
           approveButton.disabled = true;
         }
-        if (data.inviteUrl) {
-          $("applicationsMsg").textContent = data.message + " The setup link is shown on the application card.";
-        }
+        $("applicationsMsg").textContent = data.message || "Staff account invitation sent to the customer account inbox.";
       }
     } catch (error) {
       $("applicationsMsg").textContent = error.message;

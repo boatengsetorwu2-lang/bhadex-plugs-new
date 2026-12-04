@@ -1696,7 +1696,7 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
   });
   router.get("/admin/reports", requireAdmin, async(req,res)=>{
     try{
-      const validDate=v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(v||""));
+      const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||""));
       const from=validDate(req.query.from)?req.query.from:null;
       const to=validDate(req.query.to)?req.query.to:null;
       if(from&&to&&from>to)return res.status(400).json({error:"The start date must be before the end date."});
@@ -1730,9 +1730,10 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
   async function runScheduledBusinessJobs(){
     const now=new Date();
     const dayKey=now.toISOString().slice(0,10);
-    if(lastScheduledRunDay===dayKey)return;
-    lastScheduledRunDay=dayKey;
+    const shouldCheckRenewals=lastScheduledRunDay!==dayKey;
+    if(shouldCheckRenewals)lastScheduledRunDay=dayKey;
     try{
+      if(shouldCheckRenewals){
       const candidates=await pool.query(\`SELECT o.reference,o.customer_email,o.product,o.package,o.delivered_at,
         COALESCE(p.renewal_reminders,TRUE) AS renewal_reminders
         FROM orders o LEFT JOIN customers c ON LOWER(c.email)=LOWER(o.customer_email)
@@ -1749,6 +1750,8 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
         const days=Math.ceil((Date.UTC(expiry.getUTCFullYear(),expiry.getUTCMonth(),expiry.getUTCDate())-
           Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()))/86400000);
         if(![7,3,1].includes(days))continue;
+        const alreadySent=await pool.query("SELECT 1 FROM subscription_renewal_reminders WHERE order_reference=$1 AND days_before=$2",[order.reference,days]);
+        if(alreadySent.rowCount)continue;
         if(!process.env.RESEND_API_KEY||!process.env.RESEND_FROM_EMAIL)continue;
         const safe=v=>escapeEmailHtml(v);
         const base=(process.env.BASE_URL||"https://bhadex-plugs.onrender.com").replace(/\\/$/,"");
@@ -1765,6 +1768,7 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
           },{headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"}});
           await pool.query("INSERT INTO subscription_renewal_reminders(order_reference,days_before) VALUES($1,$2) ON CONFLICT DO NOTHING",[order.reference,days]);
         }catch(emailError){console.error("Renewal reminder email failed:",emailError.response?.data||emailError.message);}
+      }
       }
 
       // Report cadence is evaluated at 07:00 UTC (Ghana local time).

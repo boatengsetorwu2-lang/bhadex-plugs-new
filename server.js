@@ -1853,13 +1853,19 @@ app.post("/api/staff/login", loginLimiter, async (req, res) => {
       return res.status(400).json({ error: "Enter your staff email and password." });
     }
     const result = await pool.query(
-      "SELECT id, name, email, password_hash, role FROM staff_accounts WHERE email = $1 AND active = TRUE LIMIT 1",
+      "SELECT id, name, email, password_hash, role, active FROM staff_accounts WHERE email = $1 LIMIT 1",
       [email]
     );
-    if (!result.rows.length || !(await verifyCustomerPassword(password, result.rows[0].password_hash))) {
-      return res.status(401).json({ error: "Email or password is incorrect." });
+    if (!result.rows.length) {
+      return res.status(404).json({ error: "No staff account exists with this email. Check the email or contact the account owner." });
     }
     const staff = result.rows[0];
+    if (!staff.active) {
+      return res.status(403).json({ error: "This staff account exists but has been deactivated. Contact the account owner." });
+    }
+    if (!(await verifyCustomerPassword(password, staff.password_hash))) {
+      return res.status(401).json({ error: "The staff account exists, but the password is incorrect." });
+    }
     req.session.regenerate(error => {
       if (error) return res.status(500).json({ error: "Unable to create staff session." });
       req.session.isStaff = true;

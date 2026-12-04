@@ -479,6 +479,24 @@ async function initializeDatabase() {
     );
   `);
 
+  // Business report delivery preferences and idempotent renewal reminder tracking.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS business_report_settings (
+      id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+      report_email VARCHAR(255),
+      frequency VARCHAR(10) NOT NULL DEFAULT 'WEEKLY' CHECK (frequency IN ('DAILY','WEEKLY','MONTHLY','OFF')),
+      last_sent_key VARCHAR(40),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO business_report_settings(id) VALUES(1) ON CONFLICT(id) DO NOTHING;
+    CREATE TABLE IF NOT EXISTS subscription_renewal_reminders (
+      order_reference VARCHAR(100) NOT NULL,
+      days_before INTEGER NOT NULL CHECK (days_before IN (7,3,1)),
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY(order_reference, days_before)
+    );
+  `);
+
   console.log("BHADEX PLUGS database initialized.");
 }
 

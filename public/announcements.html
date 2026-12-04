@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808">
+<meta name="description" content="The latest public news, service updates and announcements from BHADEX PLUGS.">
+<title>Announcement Centre | BHADEX PLUGS</title>
+<link rel="stylesheet" href="/styles.css?v=announcement-centre-20261204">
+<style>
+:root{color-scheme:dark}
+body{background:#080808;color:#f5f5f5}
+.announce-wrap{width:min(100% - 32px,1000px);margin:0 auto;padding:48px 0 80px}
+.announce-hero{padding:34px 28px;border:1px solid rgba(255,38,61,.28);border-radius:18px;background:radial-gradient(ellipse at top right,rgba(255,38,61,.16),transparent 60%),#111}
+.announce-hero .eyebrow{color:#ff5265;letter-spacing:3px;font-size:11px;font-weight:800}
+.announce-hero h1{font-size:clamp(32px,7vw,56px);line-height:1.04;margin:12px 0}
+.announce-hero p{color:#aaa;line-height:1.7;max-width:650px}
+.announce-list{display:grid;gap:14px;margin-top:26px}
+.announce-card{padding:22px;border:1px solid rgba(255,255,255,.11);border-radius:14px;background:#121212}
+.announce-card h2{font-size:18px;margin:0 0 10px}
+.announce-card p{color:#c4c4c4;line-height:1.7;white-space:pre-wrap;margin:0}
+.announce-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#888;font-size:12px;margin-bottom:12px}
+.announce-pill{border:1px solid rgba(255,38,61,.4);color:#ff6475;border-radius:99px;padding:4px 9px;font-weight:700}
+.announce-link{display:inline-block;margin-top:16px;color:#ff5265;font-weight:800;text-decoration:none}
+.announce-empty,.announce-error{padding:26px;border:1px dashed #444;border-radius:14px;color:#aaa;text-align:center}
+.announce-topnav{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:24px;flex-wrap:wrap}
+.announce-topnav a{color:#ff5265;text-decoration:none}
+@media(max-width:600px){.announce-wrap{padding-top:26px}.announce-hero{padding:25px 20px}.announce-card{padding:18px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/index.html"><span class="brand-mark"><img src="/icons/bhadex-app-icon.svg" alt=""></span><span>BHADEX <span class="red">PLUGS</span><small>DIGITAL ACCESS, ELEVATED</small></span></a>
+  <nav aria-label="Main navigation">
+    <a href="/index.html">Home</a><a href="/marketplace.html">Marketplace</a><a class="active" href="/announcements.html">Announcements</a><a href="/help.html">Help Centre</a>
+  </nav>
+</header>
+<main class="announce-wrap">
+  <div class="announce-topnav"><span class="eyebrow">✦ PUBLIC UPDATES</span><a href="/marketplace.html">Explore Marketplace ↗</a></div>
+  <section class="announce-hero">
+    <p class="eyebrow">BHADEX PLUGS · ANNOUNCEMENT CENTRE</p>
+    <h1>WHAT'S <span style="color:#ff263d">NEW.</span></h1>
+    <p>Important news, product updates, promotions and service notices from BHADEX PLUGS. This page is open to everyone — no account or sign-in required.</p>
+  </section>
+  <section aria-live="polite" aria-busy="true" id="announcementList" class="announce-list"><div class="announce-empty">Loading the latest announcements…</div></section>
+</main>
+<script>
+(async function(){
+ const root=document.getElementById("announcementList");
+ const safeDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"":d.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});};
+ try{
+  const response=await fetch("/api/features/public",{headers:{Accept:"application/json"}});
+  if(!response.ok)throw new Error("Could not load announcements.");
+  const data=await response.json();
+  const items=Array.isArray(data.announcements)?data.announcements:[];
+  root.setAttribute("aria-busy","false");
+  if(!items.length){root.innerHTML='<div class="announce-empty"><h2>No announcements right now</h2><p>There are no public updates at the moment. Please check again later.</p></div>';return;}
+  root.replaceChildren(...items.map(item=>{
+   const article=document.createElement("article");article.className="announce-card";
+   const meta=document.createElement("div");meta.className="announce-meta";
+   const pill=document.createElement("span");pill.className="announce-pill";pill.textContent="PUBLIC UPDATE";
+   const date=document.createElement("span");date.textContent=safeDate(item.created_at);
+   meta.append(pill,date);
+   const heading=document.createElement("h2");heading.textContent="BHADEX PLUGS UPDATE";
+   const message=document.createElement("p");message.textContent=item.message||"";
+   article.append(meta,heading,message);
+   if(item.link_url){try{const u=new URL(item.link_url,location.origin);if(["https:","http:"].includes(u.protocol)){const link=document.createElement("a");link.className="announce-link";link.href=u.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Learn more ↗";article.append(link);}}catch{}}
+   return article;
+  }));
+ }catch(error){root.setAttribute("aria-busy","false");root.innerHTML='<div class="announce-error">We could not load announcements right now. Please refresh the page in a moment.</div>';}
+})();
+</script>
+</body>
+</html>

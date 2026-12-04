@@ -1556,6 +1556,9 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       await client.query("DELETE FROM product_reviews");
       await client.query("DELETE FROM refund_requests");
       await client.query("DELETE FROM support_tickets");
+      await client.query("DELETE FROM product_questions");
+      await client.query("DELETE FROM product_stock_subscribers");
+      await client.query("DELETE FROM newsletter_subscribers");
       await client.query("DELETE FROM orders");
       await client.query("DELETE FROM abandoned_checkouts");
 

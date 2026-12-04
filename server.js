@@ -1774,18 +1774,11 @@ app.post("/api/admin/staff", requireAdmin, async (req, res) => {
     );
     const baseUrl = (process.env.BASE_URL || "https://bhadex-plugs.onrender.com").replace(/\/$/, "");
     const inviteUrl = baseUrl + "/staff-setup.html?token=" + encodeURIComponent(rawToken);
-    try {
-      await sendStaffInvitationEmail(email, name, role, inviteUrl);
-    } catch (mailError) {
-      await pool.query("DELETE FROM staff_setup_tokens WHERE staff_id = $1", [staff.id]);
-      await pool.query("DELETE FROM staff_accounts WHERE id = $1", [staff.id]);
-      createdStaffId = null;
-      console.error("Staff invitation email error:", mailError.response?.data || mailError.message);
-      return res.status(502).json({ error: "The staff account was not created because the invitation email could not be sent. Check Resend settings and the recipient address, then try again." });
-    }
+    // Email delivery is optional: return a one-time setup link for the owner to share privately.
     return res.status(201).json({
       success: true,
-      message: "Staff account created and invitation email sent.",
+      message: "Staff account created. Share the one-time setup link with the staff member privately.",
+      inviteUrl,
       staff: { id: staff.id, name: staff.name, email: staff.email, role: staff.role, active: staff.active }
     });
   } catch (error) {

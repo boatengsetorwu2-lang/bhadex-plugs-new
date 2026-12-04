@@ -6,4 +6,5 @@
 <script>
 (async()=>{const box=document.getElementById("campaignsList");try{const response=await fetch("/api/features/campaigns",{cache:"no-store"});if(!response.ok)throw new Error("Promotions are temporarily unavailable.");const data=await response.json();box.replaceChildren();(data.campaigns||[]).forEach(c=>{const card=document.createElement("article");card.className="bundle-card";const title=document.createElement("h2");title.textContent=c.title;const summary=document.createElement("p");summary.textContent=c.summary;const body=document.createElement("p");body.textContent=c.body||"";const link=document.createElement("a");link.href=c.cta_url;link.textContent=c.cta_label||"Explore Marketplace";card.append(title,summary,body,link);box.appendChild(card);});if(!box.children.length)box.textContent="There are no active promotions right now. Visit the marketplace to explore available subscriptions.";}catch(e){box.textContent=e.message;}})();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/service-worker.js").catch(()=>{}));
-</script></body></html>
+</script><script src="/announcement-banner.js?v=top-banner-20261204" defer></script>
+</body></html>

@@ -708,10 +708,10 @@ async function sendAdminOrderPush(order) {
   const result = await pool.query("SELECT id, subscription FROM admin_push_subscriptions");
   let sent = 0;
   let failed = 0;
-  // Keep lock-screen alerts generic; order and customer details stay behind admin login.
+  // Only the product name is sent to the device; customer and order details stay private.
+  const product = String(order?.product || "New order").replace(/[\\r\\n\\u0000-\\u001f]/g, " ").trim().slice(0, 80) || "New order";
   const payload = JSON.stringify({
-    title: "BHADEX ADMIN · New order",
-    body: "A new order needs your attention. Sign in to BHADEX ADMIN to review it.",
+    product,
     url: "/admin-app/"
   });
   await Promise.all(result.rows.map(async row => {
@@ -759,10 +759,7 @@ app.post("/api/admin/push/subscribe", requireAdmin, async (req, res) => {
 app.post("/api/admin/push/test", requireAdmin, async (req, res) => {
   try {
     if (!adminPushConfigured()) return res.status(503).json({ error: "Push notifications are not configured on the server." });
-    const result = await sendAdminOrderPush({
-      title: "BHADEX ADMIN · Test alert",
-      body: "This is a test notification. Background alerts are reaching this device."
-    });
+    const result = await sendAdminOrderPush({ product: "Test product" });
     if (result.subscriptions === 0) {
       return res.status(409).json({ error: "No device subscription is saved. Tap Enable Background Alerts again first." });
     }

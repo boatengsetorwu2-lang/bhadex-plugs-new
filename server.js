@@ -702,6 +702,13 @@ function requireStaff(req, res, next) {
   next();
 }
 
+function requireStaffManager(req, res, next) {
+  if (!req.session || !req.session.isStaff || req.session.staffRole !== "MANAGER") {
+    return res.status(403).json({ error: "Manager access is required." });
+  }
+  next();
+}
+
 function adminPushConfigured() {
   return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT);
 }
@@ -1803,6 +1810,37 @@ app.get("/api/admin/staff/activity", requireAdmin, async (req, res) => {
   } catch (error) {
     console.error("Staff activity history error:", error.message);
     res.status(500).json({ error: "Unable to load staff activity history." });
+  }
+});
+
+// Managers can view team performance and recent actions, but cannot manage accounts or access owner tools.
+app.get("/api/staff/team-performance", requireStaff, requireStaffManager, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT s.name, s.role,
+        COUNT(a.id) FILTER (WHERE a.action='ORDER_STATUS_CHANGED')::int AS status_updates,
+        COUNT(a.id) FILTER (WHERE a.action='ORDER_STATUS_CHANGED' AND a.details LIKE '%DELIVERED%')::int AS delivered_updates,
+        MAX(a.created_at) AS last_activity
+       FROM staff_accounts s LEFT JOIN staff_activity a ON a.staff_id=s.id
+       WHERE s.active=TRUE GROUP BY s.id ORDER BY s.name`
+    );
+    res.json({ staff: result.rows });
+  } catch (error) {
+    console.error("Manager team performance error:", error.message);
+    res.status(500).json({ error: "Unable to load team performance." });
+  }
+});
+
+app.get("/api/staff/team-activity", requireStaff, requireStaffManager, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT staff_name, action, order_reference, details, created_at
+       FROM staff_activity ORDER BY created_at DESC LIMIT 100`
+    );
+    res.json({ activity: result.rows });
+  } catch (error) {
+    console.error("Manager team activity error:", error.message);
+    res.status(500).json({ error: "Unable to load team activity." });
   }
 });
 

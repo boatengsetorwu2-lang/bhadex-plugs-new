@@ -808,7 +808,9 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
 
   router.get("/admin/refunds", requireAdmin, async (req, res) => {
     try {
-      const result = await pool.query("SELECT * FROM refund_requests ORDER BY created_at DESC LIMIT 300");
+      const result = await pool.query(
+        "SELECT * FROM refund_requests ORDER BY created_at DESC LIMIT 300"
+      );
       res.json({ requests: result.rows });
     } catch (error) {
       console.error("Admin refunds error:", error.message);
@@ -818,14 +820,40 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
 
   router.patch("/admin/refunds/:id", requireAdmin, async (req, res) => {
     try {
+      const id = Number(req.params.id);
       const status = clean(req.body?.status, 20).toUpperCase();
-      if (!["UNDER_REVIEW", "APPROVED", "DECLINED", "COMPLETED"].includes(status)) return res.status(400).json({ error: "Invalid refund status." });
+      const note = clean(req.body?.note, 500);
+      if (!Number.isSafeInteger(id) || id < 1) {
+        return res.status(400).json({ error: "Invalid refund request." });
+      }
+      if (!["UNDER_REVIEW", "APPROVED", "DECLINED", "COMPLETED"].includes(status)) {
+        return res.status(400).json({ error: "Invalid refund status." });
+      }
+      // COMPLETED is accepted only after the owner confirms the refund was
+      // separately processed in the payment provider.
+      if (status === "COMPLETED" && req.body?.externalRefundConfirmed !== true) {
+        return res.status(400).json({
+          error: "Confirm that the refund was actually processed in the payment provider before closing this request."
+        });
+      }
       const result = await pool.query(
-        "UPDATE refund_requests SET status=$1, updated_at=NOW() WHERE id=$2 RETURNING id",
-        [status, Number(req.params.id)]
+        "UPDATE refund_requests SET status=$1, updated_at=NOW() WHERE id=$2 RETURNING id, order_reference",
+        [status, id]
       );
-      if (!result.rows.length) return res.status(404).json({ error: "Refund request not found." });
-      res.json({ success: true, message: "Request status updated. Any actual payment refund must be completed separately in the payment provider." });
+      if (!result.rows.length) {
+        return res.status(404).json({ error: "Refund request not found." });
+      }
+      await pool.query(
+        "INSERT INTO admin_activity_log(actor, action, details) VALUES($1, $2, $3)",
+        ["Admin", "Refund request updated",
+          result.rows[0].order_reference + " · " + status + (note ? " · " + note : "")]
+      );
+      return res.json({
+        success: true,
+        message: status === "COMPLETED"
+          ? "Request closed after your confirmation. This system did not issue the payment refund."
+          : "Refund request status updated. Approval does not itself return money; any actual refund must be processed separately in the payment provider."
+      });
     } catch (error) {
       console.error("Refund update error:", error.message);
       res.status(500).json({ error: "Unable to update refund request." });

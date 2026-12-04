@@ -1692,6 +1692,64 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     }
   });
 
+
+  // SMART BUSINESS COMMAND CENTRE — owner-only overview, goals and audit feed.
+  router.get("/admin/command-centre", requireAdmin, async (req, res) => {
+    try {
+      const [sales, daily, products, customers, support, audit, goal] = await Promise.all([
+        pool.query(`SELECT COUNT(*) FILTER (WHERE status='PAID')::int AS paid_orders,
+          COALESCE(SUM(amount) FILTER (WHERE status='PAID'),0)::numeric(12,2) AS revenue,
+          COUNT(*) FILTER (WHERE status<>'PAID')::int AS unpaid_orders,
+          COUNT(*) FILTER (WHERE fulfillment_status IN ('PENDING','PROCESSING'))::int AS awaiting_delivery,
+          COUNT(*) FILTER (WHERE fulfillment_status='DELIVERED')::int AS delivered_orders
+          FROM orders WHERE created_at >= date_trunc('month', NOW())`),
+        pool.query(`SELECT TO_CHAR(created_at::date,'YYYY-MM-DD') AS day,
+          COUNT(*) FILTER (WHERE status='PAID')::int AS orders,
+          COALESCE(SUM(amount) FILTER (WHERE status='PAID'),0)::numeric(12,2) AS revenue
+          FROM orders WHERE created_at >= NOW() - INTERVAL '29 days'
+          GROUP BY created_at::date ORDER BY created_at::date`),
+        pool.query(`SELECT product, COUNT(*)::int AS orders,
+          COALESCE(SUM(amount),0)::numeric(12,2) AS revenue
+          FROM orders WHERE status='PAID' AND created_at >= date_trunc('month', NOW())
+          GROUP BY product ORDER BY revenue DESC, orders DESC LIMIT 8`),
+        pool.query(`SELECT COUNT(*)::int AS total_customers,
+          COUNT(*) FILTER (WHERE created_at >= date_trunc('month',NOW()))::int AS new_this_month FROM customers`),
+        pool.query(`SELECT COUNT(*) FILTER (WHERE status IN ('OPEN','IN_PROGRESS'))::int AS open_tickets,
+          COUNT(*) FILTER (WHERE priority='HIGH' AND status IN ('OPEN','IN_PROGRESS'))::int AS high_priority
+          FROM support_tickets`),
+        pool.query(`SELECT actor, action, details, created_at FROM admin_activity_log ORDER BY created_at DESC LIMIT 12`),
+        pool.query(`SELECT period_start, target_amount, note FROM business_goals
+          WHERE period_start=date_trunc('month',CURRENT_DATE)::date LIMIT 1`)
+      ]);
+      res.json({ month: new Date().toISOString().slice(0,7), sales: sales.rows[0],
+        daily: daily.rows, topProducts: products.rows, customers: customers.rows[0],
+        support: support.rows[0], audit: audit.rows, goal: goal.rows[0] || null });
+    } catch (error) {
+      console.error("Command centre load failed:", error.message);
+      res.status(500).json({ error: "Unable to load the Business Command Centre." });
+    }
+  });
+
+  router.put("/admin/business-goal", requireAdmin, async (req, res) => {
+    try {
+      const target = Number(req.body?.targetAmount);
+      const note = clean(req.body?.note, 500);
+      if (!Number.isFinite(target) || target <= 0 || target > 100000000) {
+        return res.status(400).json({ error: "Enter a valid monthly target greater than zero." });
+      }
+      const result = await pool.query(`INSERT INTO business_goals(period_start,target_amount,note)
+        VALUES(date_trunc('month',CURRENT_DATE)::date,$1,$2)
+        ON CONFLICT(period_start) DO UPDATE SET target_amount=EXCLUDED.target_amount,
+          note=EXCLUDED.note,updated_at=NOW()
+        RETURNING period_start,target_amount,note,updated_at`, [target,note]);
+      await logAdminActivity(req, "Monthly sales goal updated", "GHS " + target.toFixed(2));
+      res.json({ goal: result.rows[0] });
+    } catch (error) {
+      console.error("Business goal save failed:", error.message);
+      res.status(500).json({ error: "Unable to save the monthly sales goal." });
+    }
+  });
+
   return router;
 };
 

@@ -1815,6 +1815,7 @@ app.get("/api/admin/staff-applications", requireAdmin, async (req, res) => {
 });
 
 app.patch("/api/admin/staff-applications/:id", requireAdmin, async (req, res) => {
+  const client = await pool.connect();
   try {
     const id = Number(req.params.id);
     const status = String(req.body?.status || "").toUpperCase();
@@ -1822,16 +1823,74 @@ app.patch("/api/admin/staff-applications/:id", requireAdmin, async (req, res) =>
     if (!Number.isSafeInteger(id) || id < 1 || !["APPROVED", "DECLINED"].includes(status)) {
       return res.status(400).json({ error: "Choose a valid application and decision." });
     }
-    const result = await pool.query(
-      `UPDATE staff_applications SET status=$1, admin_note=$2, updated_at=NOW()
-       WHERE id=$3 RETURNING id, status, admin_note`,
+
+    await client.query("BEGIN");
+    const applicationResult = await client.query(
+      "SELECT id, customer_name, customer_email, desired_role, status FROM staff_applications WHERE id=$1 FOR UPDATE",
+      [id]
+    );
+    if (!applicationResult.rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Staff application not found." });
+    }
+    const application = applicationResult.rows[0];
+    const updated = await client.query(
+      "UPDATE staff_applications SET status=$1, admin_note=$2, updated_at=NOW() WHERE id=$3 RETURNING id, status, admin_note",
       [status, adminNote, id]
     );
-    if (!result.rows.length) return res.status(404).json({ error: "Staff application not found." });
-    return res.json({ application: result.rows[0], message: "Application " + status.toLowerCase() + "." });
+
+    let staff = null;
+    let inviteUrl = null;
+    if (status === "APPROVED") {
+      const email = String(application.customer_email || "").trim().toLowerCase();
+      const existing = await client.query(
+        "SELECT id, name, email, role, active FROM staff_accounts WHERE LOWER(email)=$1 LIMIT 1",
+        [email]
+      );
+
+      if (existing.rows.length) {
+        staff = existing.rows[0];
+      } else {
+        const role = application.desired_role === "MANAGER" ? "MANAGER" : "FULFILMENT";
+        const temporarySecret = crypto.randomBytes(32).toString("hex");
+        const passwordHash = await hashCustomerPassword(temporarySecret);
+        const created = await client.query(
+          `INSERT INTO staff_accounts (name, email, password_hash, role, active)
+           VALUES ($1,$2,$3,$4,TRUE)
+           RETURNING id, name, email, role, active`,
+          [application.customer_name, email, passwordHash, role]
+        );
+        staff = created.rows[0];
+      }
+
+      if (staff && staff.active) {
+        const rawToken = crypto.randomBytes(32).toString("hex");
+        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+        await client.query(
+          "INSERT INTO staff_setup_tokens (staff_id, token_hash, expires_at) VALUES ($1,$2,NOW()+INTERVAL '24 hours')",
+          [staff.id, tokenHash]
+        );
+        const baseUrl = String(process.env.BASE_URL || "https://bhadex-plugs.onrender.com").replace(/\/$/, "");
+        inviteUrl = baseUrl + "/staff-setup.html?token=" + encodeURIComponent(rawToken);
+      }
+    }
+
+    await client.query("COMMIT");
+    return res.json({
+      application: updated.rows[0],
+      message: status === "APPROVED"
+        ? (staff?.active ? "Application approved and staff account created." : "Application approved. The existing staff account is disabled; enable it before use.")
+        : "Application declined.",
+      staff: staff ? { id: staff.id, name: staff.name, email: staff.email, role: staff.role, active: staff.active } : null,
+      inviteUrl
+    });
   } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    if (error.code === "23505") return res.status(409).json({ error: "A staff account or setup invitation already exists for this customer. Refresh the page and check Staff Management." });
     console.error("Admin staff application update error:", error.message);
     return res.status(500).json({ error: "Unable to update this application." });
+  } finally {
+    client.release();
   }
 });
 

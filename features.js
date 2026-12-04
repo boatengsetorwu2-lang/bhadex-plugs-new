@@ -1661,7 +1661,7 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       const description = clean(req.body?.description, 180);
       const category = clean(req.body?.category, 50).toUpperCase() || "GENERAL";
       const amount = Number(req.body?.amount);
-      const expenseDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(req.body?.expenseDate || "")) ? req.body.expenseDate : null;
+      const expenseDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.expenseDate || "")) ? req.body.expenseDate : null;
       const notes = clean(req.body?.notes, 1000);
       if (description.length < 2 || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || !expenseDate) {
         return res.status(400).json({ error: "Enter a description, valid positive amount and expense date." });

@@ -23,9 +23,10 @@ self.addEventListener("fetch",event=>{
 self.addEventListener("push", event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (_) {}
-  const title = "BHADEX ADMIN · New order";
+  const product = String(data.product || "New order").replace(/[\\r\\n\\u0000-\\u001f]/g, " ").trim().slice(0, 80) || "New order";
+  const title = "BHADEX ADMIN";
   const options = {
-    body: "A new order needs your attention. Sign in to BHADEX ADMIN to review it.",
+    body: product,
     icon: "/icons/bhadex-admin-192.png",
     badge: "/icons/bhadex-admin-192.png",
     tag: "bhadex-admin-new-order",

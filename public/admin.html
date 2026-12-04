@@ -688,6 +688,21 @@
         <div id="activityList" class="inventory-list"></div>
       </section>
 
+      <!-- CLEAR TEST RECORDS -->
+      <section class="panel" id="clearTestRecordsPanel">
+        <h2>Clear Test Records</h2>
+        <p class="muted">Owner-only maintenance tool. Permanently clears test customers, orders, staff accounts, applications, notifications, refunds, support records, marketing records and activity history.</p>
+        <p class="muted"><strong>Kept safe:</strong> product catalogue and prices, store settings, website code and your current admin login. A single audit entry will record that the reset happened. Paystack's separate transaction history is not affected.</p>
+        <div style="border:1px solid rgba(255,38,61,.45);background:rgba(255,38,61,.08);border-radius:12px;padding:14px;margin:14px 0;">
+          <strong style="color:#ff8a98;">This cannot be undone from the dashboard.</strong>
+          <p class="muted">Only use this for test data. Make sure you have a database backup before proceeding.</p>
+        </div>
+        <label for="clearRecordsConfirmation" class="muted" style="display:block;margin:12px 0 6px;">Type CLEAR TEST RECORDS to unlock the reset:</label>
+        <input id="clearRecordsConfirmation" type="text" autocomplete="off" spellcheck="false" placeholder="CLEAR TEST RECORDS" maxlength="30">
+        <button type="button" class="primary" id="clearTestRecordsBtn" style="margin-top:10px;">Clear All Test Records</button>
+        <p id="clearTestRecordsMessage" class="message" aria-live="polite">No records have been cleared.</p>
+      </section>
+
       <!-- PRODUCT INVENTORY -->
       <section class="panel">
         <h2>Product Inventory</h2>
@@ -2443,6 +2458,40 @@
         renderNotifications();
       }
     );
+
+    // OWNER-ONLY CLEAR TEST RECORDS
+    document.getElementById("clearTestRecordsBtn").addEventListener("click", async () => {
+      const input = document.getElementById("clearRecordsConfirmation");
+      const button = document.getElementById("clearTestRecordsBtn");
+      const message = document.getElementById("clearTestRecordsMessage");
+      if (input.value.trim() !== "CLEAR TEST RECORDS") {
+        message.textContent = "Confirmation did not match. Type CLEAR TEST RECORDS exactly.";
+        return;
+      }
+      const accepted = window.confirm("Final warning: this permanently deletes test customers, orders, staff, applications, refunds, notifications and other business records. Products, prices and store settings will remain. Continue?");
+      if (!accepted) {
+        message.textContent = "Reset cancelled. No records were changed.";
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Clearing records…";
+      message.textContent = "Please wait. The reset is running securely on the server…";
+      try {
+        const result = await request("/api/features/admin/clear-test-records", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmation: input.value.trim() })
+        });
+        message.textContent = result.message || "Test records cleared successfully.";
+        input.value = "";
+        button.textContent = "Reset complete";
+        setTimeout(() => window.location.reload(), 1200);
+      } catch (error) {
+        message.textContent = "Reset failed: " + error.message + " No partial reset was saved.";
+        button.disabled = false;
+        button.textContent = "Clear All Test Records";
+      }
+    });
 
     // LOGOUT
     document.getElementById("logoutBtn").addEventListener(

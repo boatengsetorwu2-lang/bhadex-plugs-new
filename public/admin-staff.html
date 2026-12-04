@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080808;color:#f5f5f5;font:15px Arial,sans-serif;padding:24px}.wrap{max-width:850px;margin:auto}h1{color:#ff263d}p{color:#aaa}.panel{background:#151515;border:1px solid #333;border-radius:14px;padding:18px;margin:16px 0}input,button{width:100%;padding:13px;border-radius:8px;margin:6px 0;border:1px solid #444;background:#090909;color:white}button{background:#ff263d;border:0;font-weight:bold;cursor:pointer}.staff{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #333;padding:12px 0}.staff button{width:auto;padding:9px 12px}.muted{color:#999}.msg{min-height:20px;color:#ff9aa5}@media(max-width:550px){body{padding:14px}.staff{align-items:flex-start;flex-direction:column}}
 </style></head><body><main class="wrap"><h1>BHADEX PLUGS</h1><h2>Staff account management</h2><p>Owner access only. Staff accounts can view paid fulfilment orders and update delivery progress. They cannot access payments, customer accounts, settings or reports.</p>
-<section class="panel"><h3>Create fulfilment staff account</h3><form id="createForm"><input id="name" maxlength="100" placeholder="Staff full name" required><input id="email" type="email" maxlength="255" placeholder="Staff email" required><select id="role"><option value="FULFILMENT">Fulfilment staff</option><option value="MANAGER">Manager</option></select><button>Create staff account</button></form><div class="msg" id="createMsg"></div></section>
+<section class="panel"><h3>Create fulfilment staff account</h3><form id="createForm"><input id="name" maxlength="100" placeholder="Staff full name" required><input id="email" type="email" maxlength="255" placeholder="Staff email" required><select id="role"><option value="FULFILMENT">Fulfilment staff</option><option value="MANAGER">Manager</option></select><button>Create staff account</button></form><div class="msg" id="createMsg"></div><div id="inviteResult" hidden style="margin-top:14px;padding:14px;border:1px solid #555;border-radius:10px"><strong>One-time setup link</strong><p class="muted">Share this link privately with the staff member. It expires in 24 hours and can only be used once.</p><input id="inviteLink" readonly aria-label="Staff setup link"><button type="button" id="copyInvite">Copy setup link</button><div class="msg" id="copyMsg"></div></div></section>
 <section class="panel"><h3>Existing staff</h3><div id="staffList" class="muted">Loading staff accounts…</div><div class="msg" id="listMsg"></div></section><section class="panel"><h3>Staff performance</h3><div id="performance" class="muted">Loading performance…</div></section><section class="panel"><h3>Recent staff activity</h3><div id="activity" class="muted">Loading activity…</div></section>
 <p><a href="/admin.html" style="color:#ff6b7b">Back to admin dashboard</a></p></main>
 <script>
@@ -121,13 +121,29 @@
         body: JSON.stringify({ name, email, role })
       });
       const data = await readResponse(response);
-      createMsg.textContent = "Account creation successful! An invitation email has been sent to " + data.staff.email + ". They can use the secure link to set their password.";
+      createMsg.textContent = "Account created successfully for " + data.staff.email + ". Email was not sent; share the setup link below privately.";
+      $("inviteLink").value = data.inviteUrl || "";
+      $("inviteResult").hidden = !data.inviteUrl;
+      $("copyMsg").textContent = "";
       createForm.reset();
       await loadStaff();
     } catch (error) {
       createMsg.textContent = "Account creation failed: " + error.message;
     } finally {
       if (button) button.disabled = false;
+    }
+  });
+
+  $("copyInvite").addEventListener("click", async function () {
+    const link = $("inviteLink").value;
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      $("copyMsg").textContent = "Setup link copied. Send it privately to the staff member.";
+    } catch (_) {
+      $("inviteLink").focus();
+      $("inviteLink").select();
+      $("copyMsg").textContent = "Select and copy the link above, then send it privately.";
     }
   });
 

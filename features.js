@@ -1541,6 +1541,74 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     }catch(error){res.status(500).json({error:"Unable to update campaign."});}
   });
 
+  // Owner-only reset for test/business records. Catalogue, store settings and login sessions are preserved.
+  router.post("/admin/clear-test-records", requireAdmin, async (req, res) => {
+    const confirmation = String(req.body?.confirmation || "");
+    if (confirmation !== "CLEAR TEST RECORDS") {
+      return res.status(400).json({ error: "Type CLEAR TEST RECORDS exactly to confirm this reset." });
+    }
+
+    const client = await pool.connect();
+    const tablesToClear = [
+      "orders",
+      "abandoned_checkouts",
+      "customers",
+      "customer_wishlist",
+      "recently_viewed",
+      "product_reviews",
+      "support_tickets",
+      "refund_requests",
+      "loyalty_ledger",
+      "customer_referrals",
+      "store_coupons",
+      "store_gift_cards",
+      "store_announcements",
+      "admin_activity_log",
+      "newsletter_subscribers",
+      "admin_push_subscriptions",
+      "live_chat_conversations",
+      "live_chat_messages",
+      "customer_notifications",
+      "order_cancellation_requests",
+      "product_stock_subscribers",
+      "product_questions",
+      "customer_notification_preferences",
+      "product_price_alerts",
+      "store_campaigns",
+      "staff_applications",
+      "staff_accounts",
+      "staff_setup_tokens",
+      "staff_activity",
+      "customer_email_changes",
+      "product_inventory"
+    ];
+
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "TRUNCATE TABLE " + tablesToClear.map(name => '"' + name + '"').join(", ") +
+        " RESTART IDENTITY CASCADE"
+      );
+      // Keep a single audit entry so the owner can see when the reset occurred.
+      await client.query(
+        "INSERT INTO admin_activity_log(actor, action, details) VALUES($1, $2, $3)",
+        ["Admin", "Test records cleared", "All customer, order, staff, support, marketing and activity test records were cleared. Product catalogue and store settings were preserved."]
+      );
+      await client.query("COMMIT");
+      res.json({
+        success: true,
+        message: "Test records cleared. Products, prices, store settings and your admin login were preserved.",
+        clearedTables: tablesToClear.length
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      console.error("Admin test-record reset failed:", error.message);
+      res.status(500).json({ error: "The reset could not be completed. No partial reset was saved. Check the server logs." });
+    } finally {
+      client.release();
+    }
+  });
+
   router.get("/admin/database-health", requireAdmin, async(req,res)=>{
     try{
       const [ping,counts]=await Promise.all([

@@ -618,6 +618,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
     <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-profile" data-account-tab="profile"><span>◉</span><small>My Profile</small></button>
     <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-support" data-account-tab="support"><span>✉</span><small>Support</small></button>
     <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-settings" data-account-tab="settings"><span>⚙</span><small>Settings</small></button>
+    <button type="button" class="account-tab" role="tab" aria-selected="false" aria-controls="account-panel-staff" data-account-tab="staff"><span>✦</span><small>Apply for Staff</small></button>
   </nav>
 
   <!-- DASHBOARD STATISTICS -->
@@ -645,6 +646,18 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
       </div>
 
     </div>
+  </section>
+
+  <section class="dashboard-card" id="staffApplication">
+    <h2>Apply to Join BHADEX PLUGS</h2>
+    <p class="muted">Customers can apply to be considered for a staff role. Every application is reviewed by the owner. Submitting an application does not create staff access or guarantee approval.</p>
+    <div id="staffApplicationStatus" class="message" role="status">Checking your application status…</div>
+    <form id="staffApplicationForm">
+      <div class="form-group"><label for="staffExperience">Relevant experience or skills</label><textarea id="staffExperience" rows="4" maxlength="2000" required placeholder="Tell us about your relevant experience or skills (at least 20 characters)." style="width:100%;padding:14px;background:#090914;border:1px solid #39395e;border-radius:9px;color:white"></textarea></div>
+      <div class="form-group"><label for="staffAvailability">When are you available?</label><input id="staffAvailability" maxlength="200" required placeholder="Example: Weekdays after 4pm"></div>
+      <div class="form-group"><label for="staffReason">Why would you like to join the team?</label><textarea id="staffReason" rows="4" maxlength="2000" required placeholder="Tell us why you are interested (at least 20 characters)." style="width:100%;padding:14px;background:#090914;border:1px solid #39395e;border-radius:9px;color:white"></textarea></div>
+      <button class="primary-button" id="staffApplicationSubmit" type="submit">Submit Staff Application</button>
+    </form>
   </section>
 
   <section class="dashboard-card" id="notifications">
@@ -1042,6 +1055,47 @@ async function apiRequest(url, options = {}) {
 
   return result;
 }
+
+async function loadStaffApplication() {
+  const status = document.getElementById("staffApplicationStatus");
+  const form = document.getElementById("staffApplicationForm");
+  try {
+    const data = await apiRequest("/api/customer/staff-application");
+    const application = data.application;
+    if (application) {
+      const label = application.status === "PENDING" ? "Under review" : application.status === "APPROVED" ? "Approved" : "Previously declined";
+      status.textContent = "Application status: " + label + (application.admin_note ? " · Owner's note: " + application.admin_note : "");
+      if (application.status !== "DECLINED") { form.hidden = true; return; }
+      status.textContent += " You may submit an updated application below.";
+    } else {
+      status.textContent = "You have not submitted a staff application yet.";
+    }
+    form.hidden = false;
+  } catch (error) { status.textContent = error.message; }
+}
+
+document.getElementById("staffApplicationForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = document.getElementById("staffApplicationSubmit");
+  button.disabled = true;
+  const status = document.getElementById("staffApplicationStatus");
+  status.textContent = "Submitting your application…";
+  try {
+    const result = await apiRequest("/api/customer/staff-application", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        experience: document.getElementById("staffExperience").value.trim(),
+        availability: document.getElementById("staffAvailability").value.trim(),
+        message: document.getElementById("staffReason").value.trim()
+      })
+    });
+    status.textContent = result.message + " You can check the decision here.";
+    event.target.hidden = true;
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+loadStaffApplication();
 
 let selectedProfileImage = null;
 function setProfilePhoto(source) {
@@ -2187,7 +2241,8 @@ loadCustomerCancellations();
     wishlist: ["wishlist"],
     profile: ["settings"],
     support: ["reviews","support"],
-    settings: ["notificationSettings","priceAlerts","logoutSection"]
+    settings: ["notificationSettings","priceAlerts","logoutSection"],
+    staff: ["staffApplication"]
   };
   const tabs = Array.from(document.querySelectorAll("[data-account-tab]"));
   if (!tabs.length) return;

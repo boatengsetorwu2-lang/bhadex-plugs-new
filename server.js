@@ -1733,6 +1733,103 @@ app.post("/api/customer/logout", requireCustomer, (req, res) => {
   });
 });
 
+// CUSTOMER STAFF APPLICATIONS. Applications never grant staff access automatically.
+app.get("/api/customer/staff-application", requireCustomer, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT status, experience, availability, message, admin_note, created_at, updated_at
+       FROM staff_applications WHERE customer_id = $1 LIMIT 1`,
+      [req.session.customerId]
+    );
+    return res.json({ application: result.rows[0] || null });
+  } catch (error) {
+    console.error("Customer staff application lookup error:", error.message);
+    return res.status(500).json({ error: "Unable to load your staff application." });
+  }
+});
+
+app.post("/api/customer/staff-application", requireCustomer, async (req, res) => {
+  try {
+    const experience = String(req.body?.experience || "").trim().slice(0, 2000);
+    const availability = String(req.body?.availability || "").trim().slice(0, 200);
+    const message = String(req.body?.message || "").trim().slice(0, 2000);
+    if (experience.length < 20 || availability.length < 3 || message.length < 20) {
+      return res.status(400).json({ error: "Please provide at least 20 characters for experience and your reason, plus your availability." });
+    }
+    const customer = await pool.query(
+      "SELECT id, name, email FROM customers WHERE id = $1 LIMIT 1",
+      [req.session.customerId]
+    );
+    if (!customer.rows.length) return res.status(404).json({ error: "Customer account not found." });
+    const c = customer.rows[0];
+    const existing = await pool.query(
+      "SELECT status FROM staff_applications WHERE customer_id = $1 LIMIT 1",
+      [c.id]
+    );
+    if (existing.rows.length && existing.rows[0].status !== "DECLINED") {
+      return res.status(409).json({ error: "You already have a staff application under review or approved." });
+    }
+    const saved = await pool.query(
+      `INSERT INTO staff_applications
+        (customer_id, customer_name, customer_email, experience, availability, message, status, admin_note, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,'PENDING','',NOW(),NOW())
+       ON CONFLICT (customer_id) DO UPDATE SET
+         customer_name=EXCLUDED.customer_name,
+         customer_email=EXCLUDED.customer_email,
+         experience=EXCLUDED.experience,
+         availability=EXCLUDED.availability,
+         message=EXCLUDED.message,
+         status='PENDING',
+         admin_note='',
+         created_at=NOW(),
+         updated_at=NOW()
+       RETURNING status, created_at`,
+      [c.id, c.name, c.email, experience, availability, message]
+    );
+    return res.status(201).json({ success: true, application: saved.rows[0], message: "Your staff application has been submitted for review." });
+  } catch (error) {
+    console.error("Staff application submit error:", error.message);
+    return res.status(500).json({ error: "Unable to submit your staff application." });
+  }
+});
+
+app.get("/api/admin/staff-applications", requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, customer_id, customer_name, customer_email, experience, availability, message,
+              status, admin_note, created_at, updated_at
+       FROM staff_applications ORDER BY
+         CASE status WHEN 'PENDING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END,
+         created_at DESC`
+    );
+    return res.json({ applications: result.rows });
+  } catch (error) {
+    console.error("Admin staff applications list error:", error.message);
+    return res.status(500).json({ error: "Unable to load staff applications." });
+  }
+});
+
+app.patch("/api/admin/staff-applications/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const status = String(req.body?.status || "").toUpperCase();
+    const adminNote = String(req.body?.adminNote || "").trim().slice(0, 1000);
+    if (!Number.isSafeInteger(id) || id < 1 || !["APPROVED", "DECLINED"].includes(status)) {
+      return res.status(400).json({ error: "Choose a valid application and decision." });
+    }
+    const result = await pool.query(
+      `UPDATE staff_applications SET status=$1, admin_note=$2, updated_at=NOW()
+       WHERE id=$3 RETURNING id, status, admin_note`,
+      [status, adminNote, id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: "Staff application not found." });
+    return res.json({ application: result.rows[0], message: "Application " + status.toLowerCase() + "." });
+  } catch (error) {
+    console.error("Admin staff application update error:", error.message);
+    return res.status(500).json({ error: "Unable to update this application." });
+  }
+});
+
 // STAFF ACCOUNTS: owner-only management. Staff accounts are restricted to fulfilment routes.
 app.get("/api/admin/staff", requireAdmin, async (req, res) => {
   try {

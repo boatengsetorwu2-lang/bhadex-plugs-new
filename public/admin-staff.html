@@ -151,8 +151,10 @@
         actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
         const approve = document.createElement("button");
         approve.type = "button";
-        approve.textContent = "Approve";
-        approve.disabled = app.status === "APPROVED";
+        approve.textContent = app.status === "APPROVED"
+          ? (app.has_staff ? "Staff account created" : "Create staff login")
+          : "Approve";
+        approve.disabled = app.status === "APPROVED" && (app.has_staff || app.staff_active === false);
         approve.addEventListener("click", () => updateApplication(app.id, "APPROVED", note.value, card));
         const decline = document.createElement("button");
         decline.type = "button";

@@ -1734,12 +1734,13 @@ app.post("/api/admin/staff", requireAdmin, async (req, res) => {
     if (!name || !validEmail(email) || typeof password !== "string" || password.length < 12 || password.length > 128) {
       return res.status(400).json({ error: "Enter a name, valid email and a password of 12–128 characters." });
     }
+    const role = req.body?.role === "MANAGER" ? "MANAGER" : "FULFILMENT";
     const passwordHash = await hashCustomerPassword(password);
     const result = await pool.query(
       `INSERT INTO staff_accounts (name, email, password_hash, role, active)
-       VALUES ($1, $2, $3, 'FULFILMENT', TRUE)
+       VALUES ($1, $2, $3, $4, TRUE)
        RETURNING id, name, email, role, active, created_at`,
-      [name, email, passwordHash]
+      [name, email, passwordHash, role]
     );
     return res.status(201).json({ staff: result.rows[0] });
   } catch (error) {
@@ -1752,18 +1753,56 @@ app.post("/api/admin/staff", requireAdmin, async (req, res) => {
 app.patch("/api/admin/staff/:id", requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    if (!Number.isSafeInteger(id) || id < 1 || typeof req.body?.active !== "boolean") {
-      return res.status(400).json({ error: "Choose a valid staff account and active status." });
+    const role = req.body?.role;
+    const hasActive = typeof req.body?.active === "boolean";
+    if (!Number.isSafeInteger(id) || id < 1 || (!hasActive && !["FULFILMENT","MANAGER"].includes(role))) {
+      return res.status(400).json({ error: "Choose a valid staff account, role or active status." });
     }
     const result = await pool.query(
-      "UPDATE staff_accounts SET active = $1, updated_at = NOW() WHERE id = $2 RETURNING id, name, email, role, active",
-      [req.body.active, id]
+      `UPDATE staff_accounts
+       SET active = COALESCE($1, active),
+           role = COALESCE($2, role),
+           updated_at = NOW()
+       WHERE id = $3
+       RETURNING id, name, email, role, active`,
+      [hasActive ? req.body.active : null, ["FULFILMENT","MANAGER"].includes(role) ? role : null, id]
     );
     if (!result.rows.length) return res.status(404).json({ error: "Staff account not found." });
     return res.json({ staff: result.rows[0] });
   } catch (error) {
     console.error("Staff update error:", error.message);
     return res.status(500).json({ error: "Unable to update staff account." });
+  }
+});
+
+// OWNER-ONLY STAFF PERFORMANCE AND AUDIT VIEWS.
+app.get("/api/admin/staff/analytics", requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT s.id, s.name, s.email, s.role, s.active,
+        COUNT(a.id) FILTER (WHERE a.action='ORDER_STATUS_CHANGED')::int AS status_updates,
+        COUNT(a.id) FILTER (WHERE a.action='ORDER_STATUS_CHANGED' AND a.details LIKE '%DELIVERED%')::int AS delivered_updates,
+        MAX(a.created_at) AS last_activity
+       FROM staff_accounts s LEFT JOIN staff_activity a ON a.staff_id=s.id
+       GROUP BY s.id ORDER BY s.created_at DESC`
+    );
+    res.json({ staff: result.rows });
+  } catch (error) {
+    console.error("Staff analytics error:", error.message);
+    res.status(500).json({ error: "Unable to load staff performance." });
+  }
+});
+
+app.get("/api/admin/staff/activity", requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT staff_name, action, order_reference, details, created_at
+       FROM staff_activity ORDER BY created_at DESC LIMIT 200`
+    );
+    res.json({ activity: result.rows });
+  } catch (error) {
+    console.error("Staff activity history error:", error.message);
+    res.status(500).json({ error: "Unable to load staff activity history." });
   }
 });
 
@@ -1848,6 +1887,12 @@ app.patch("/api/staff/orders/:reference/status", requireStaff, async (req, res) 
     const staffName = staffResult.rows[0]?.name || "Fulfilment staff";
 
     try {
+      await pool.query(
+        `INSERT INTO staff_activity(staff_id, staff_name, action, order_reference, details)
+         VALUES($1, $2, $3, $4, $5)`,
+        [req.session.staffId, staffName, "ORDER_STATUS_CHANGED", order.reference,
+         order.product + " · " + order.fulfillment_status]
+      );
       await pool.query(
         "INSERT INTO admin_activity_log(actor, action, details) VALUES($1, $2, $3)",
         ["Staff: " + staffName, "Order delivery status changed",
@@ -2714,11 +2759,24 @@ async function startServer() {
       name VARCHAR(100) NOT NULL,
       email VARCHAR(255) NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
-      role VARCHAR(30) NOT NULL DEFAULT 'FULFILMENT' CHECK (role = 'FULFILMENT'),
+      role VARCHAR(30) NOT NULL DEFAULT 'FULFILMENT' CHECK (role IN ('FULFILMENT','MANAGER')),
       active BOOLEAN NOT NULL DEFAULT TRUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`);
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS staff_activity (
+      id BIGSERIAL PRIMARY KEY,
+      staff_id BIGINT REFERENCES staff_accounts(id) ON DELETE SET NULL,
+      staff_name VARCHAR(100) NOT NULL,
+      action VARCHAR(80) NOT NULL,
+      order_reference VARCHAR(100),
+      details TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
+
+    await pool.query(`ALTER TABLE staff_accounts DROP CONSTRAINT IF EXISTS staff_accounts_role_check`);
+    await pool.query(`ALTER TABLE staff_accounts ADD CONSTRAINT staff_accounts_role_check CHECK (role IN ('FULFILMENT','MANAGER'))`);
 
     await pool.query(`CREATE TABLE IF NOT EXISTS loyalty_redemptions (
       reference VARCHAR(100) PRIMARY KEY,

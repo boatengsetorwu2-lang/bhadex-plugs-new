@@ -225,6 +225,19 @@ async function sendEmailChangeOTP(email, code) {
   }, { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" } });
 }
 
+async function sendStaffInvitationEmail(email, name, role, inviteUrl) {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    throw new Error("Resend email settings are missing.");
+  }
+  const safeName = String(name).replace(/[&<>"]/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[ch]));
+  await axios.post("https://api.resend.com/emails", {
+    from: process.env.RESEND_FROM_EMAIL,
+    to: [email],
+    subject: "Your BHADEX PLUGS staff invitation",
+    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:28px;color:#222"><h2 style="color:#d71920">BHADEX PLUGS</h2><h3>Welcome to the team, ${safeName}</h3><p>An owner has invited you to join BHADEX PLUGS as <strong>${role === "MANAGER" ? "Manager" : "Fulfilment Staff"}</strong>.</p><p>Tap below to create your private password and activate your staff login.</p><p><a href="${inviteUrl}" style="display:inline-block;background:#d71920;color:white;padding:14px 22px;border-radius:7px;text-decoration:none;font-weight:bold">Set Up Your Staff Account</a></p><p>This one-time link expires in 24 hours. Do not forward it to anyone.</p><p>After setup, sign in at <a href="${(process.env.BASE_URL || "https://bhadex-plugs.onrender.com").replace(/\/$/, "")}/staff.html">the Staff Portal</a>.</p></div>`
+  }, { headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" } });
+}
+
 async function sendPasswordResetOTP(email, code) {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     throw new Error("Resend environment variables are missing.");
@@ -1734,26 +1747,97 @@ app.get("/api/admin/staff", requireAdmin, async (req, res) => {
 });
 
 app.post("/api/admin/staff", requireAdmin, async (req, res) => {
+  let createdStaffId = null;
   try {
     const name = String(req.body?.name || "").trim().slice(0, 100);
     const email = String(req.body?.email || "").trim().toLowerCase();
-    const password = req.body?.password;
-    if (!name || !validEmail(email) || typeof password !== "string" || password.length < 12 || password.length > 128) {
-      return res.status(400).json({ error: "Enter a name, valid email and a password of 12–128 characters." });
+    if (!name || !validEmail(email)) {
+      return res.status(400).json({ error: "Enter a staff name and valid email address." });
     }
     const role = req.body?.role === "MANAGER" ? "MANAGER" : "FULFILMENT";
-    const passwordHash = await hashCustomerPassword(password);
-    const result = await pool.query(
+    const temporarySecret = crypto.randomBytes(32).toString("hex");
+    const passwordHash = await hashCustomerPassword(temporarySecret);
+    const created = await pool.query(
       `INSERT INTO staff_accounts (name, email, password_hash, role, active)
        VALUES ($1, $2, $3, $4, TRUE)
        RETURNING id, name, email, role, active, created_at`,
       [name, email, passwordHash, role]
     );
-    return res.status(201).json({ staff: result.rows[0] });
+    const staff = created.rows[0];
+    createdStaffId = staff.id;
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    await pool.query(
+      `INSERT INTO staff_setup_tokens (staff_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '24 hours')`,
+      [staff.id, tokenHash]
+    );
+    const baseUrl = (process.env.BASE_URL || "https://bhadex-plugs.onrender.com").replace(/\/$/, "");
+    const inviteUrl = baseUrl + "/staff-setup.html?token=" + encodeURIComponent(rawToken);
+    try {
+      await sendStaffInvitationEmail(email, name, role, inviteUrl);
+    } catch (mailError) {
+      await pool.query("DELETE FROM staff_setup_tokens WHERE staff_id = $1", [staff.id]);
+      await pool.query("DELETE FROM staff_accounts WHERE id = $1", [staff.id]);
+      createdStaffId = null;
+      console.error("Staff invitation email error:", mailError.response?.data || mailError.message);
+      return res.status(502).json({ error: "The staff account was not created because the invitation email could not be sent. Check Resend settings and the recipient address, then try again." });
+    }
+    return res.status(201).json({
+      success: true,
+      message: "Staff account created and invitation email sent.",
+      staff: { id: staff.id, name: staff.name, email: staff.email, role: staff.role, active: staff.active }
+    });
   } catch (error) {
     if (error.code === "23505") return res.status(409).json({ error: "A staff account with that email already exists." });
     console.error("Staff create error:", error.message);
     return res.status(500).json({ error: "Unable to create staff account." });
+  }
+});
+
+app.post("/api/staff/activate", loginLimiter, async (req, res) => {
+  try {
+    const token = String(req.body?.token || "");
+    const password = req.body?.password;
+    if (!/^[a-f0-9]{64}$/i.test(token) || typeof password !== "string" || password.length < 12 || password.length > 128) {
+      return res.status(400).json({ error: "Use a valid invitation link and a password of 12–128 characters." });
+    }
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const found = await pool.query(
+      `SELECT t.staff_id, s.active
+       FROM staff_setup_tokens t
+       JOIN staff_accounts s ON s.id = t.staff_id
+       WHERE t.token_hash = $1 AND t.expires_at > NOW() AND t.used_at IS NULL
+       LIMIT 1`,
+      [tokenHash]
+    );
+    if (!found.rows.length) return res.status(400).json({ error: "This invitation link is invalid, expired or already used. Ask the account owner to send a new invitation." });
+    const staffId = found.rows[0].staff_id;
+    if (!found.rows[0].active) return res.status(403).json({ error: "This staff account is disabled. Contact the account owner." });
+    const passwordHash = await hashCustomerPassword(password);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const claimed = await client.query(
+        "UPDATE staff_setup_tokens SET used_at = NOW() WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW() RETURNING staff_id",
+        [tokenHash]
+      );
+      if (!claimed.rows.length) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ error: "This invitation link has already been used or expired. Ask for a new invitation." });
+      }
+      await client.query("UPDATE staff_accounts SET password_hash = $1, updated_at = NOW() WHERE id = $2", [passwordHash, staffId]);
+      await client.query("COMMIT");
+    } catch (txError) {
+      await client.query("ROLLBACK");
+      throw txError;
+    } finally {
+      client.release();
+    }
+    return res.json({ success: true, message: "Your staff account is now active. You can sign in to the Staff Portal." });
+  } catch (error) {
+    console.error("Staff activation error:", error.message);
+    return res.status(500).json({ error: "Unable to activate this staff account right now." });
   }
 });
 
@@ -2807,6 +2891,15 @@ async function startServer() {
       active BOOLEAN NOT NULL DEFAULT TRUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS staff_setup_tokens (
+      id BIGSERIAL PRIMARY KEY,
+      staff_id BIGINT NOT NULL REFERENCES staff_accounts(id) ON DELETE CASCADE,
+      token_hash VARCHAR(64) NOT NULL UNIQUE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      used_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`);
 
     await pool.query(`CREATE TABLE IF NOT EXISTS staff_activity (

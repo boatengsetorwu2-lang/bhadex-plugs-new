@@ -1903,38 +1903,42 @@
         });
 
         document.getElementById("password").value = "";
-
-        knownPaidOrderRefs = null;
-        notificationItems = [];
-        notificationCount = 0;
-        renderNotifications();
-
-        showDashboard();
-
-        await loadOrders();
-        await loadBusinessAnalytics();
-        await loadAdminActivity();
-        await loadCustomers();
-        await loadInventory();
-        await Promise.all([loadProductManagement(),loadCampaigns(),loadDatabaseHealth()]);
-        await loadAdminReferrals();
-        await loadAbandonedCheckouts();
-        await loadCoupons();
-        await loadGiftCards();
-        await loadAnnouncements();
-        await loadAdminReviews();
-        await loadAdminSupport();
-        await loadAdminChat();
-        await loadStoreOperations();
-        await loadCurrencyRatesAdmin();
-        startOrderPolling();
-        document.getElementById("soundBtn").textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
-        await restoreExistingBackgroundAlerts();
+        await openAdminDashboard();
 
       } catch (error) {
         loginMessage.textContent = error.message;
       }
     });
+
+    async function openAdminDashboard() {
+      knownPaidOrderRefs = null;
+      notificationItems = [];
+      notificationCount = 0;
+      renderNotifications();
+      showDashboard();
+      await loadOrders();
+      await loadBusinessAnalytics();
+      await loadAdminActivity();
+      await loadCustomers();
+      await loadInventory();
+      await Promise.all([loadProductManagement(),loadCampaigns(),loadDatabaseHealth()]);
+      await loadAdminReferrals();
+      await loadAbandonedCheckouts();
+      await loadCoupons();
+      await loadGiftCards();
+      await loadAnnouncements();
+      await loadAdminReviews();
+      await loadAdminSupport();
+      await loadAdminChat();
+      await loadStoreOperations();
+      await loadCurrencyRatesAdmin();
+      startOrderPolling();
+      document.getElementById("soundBtn").textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+      await restoreExistingBackgroundAlerts();
+    }
+
+    // Restore dashboard automatically when the saved admin session is still valid.
+    request("/api/admin/session").then(() => openAdminDashboard()).catch(() => {});
 
     // ORDER DETAILS MODAL
     const orderDetailsModal = document.getElementById("orderDetailsModal");

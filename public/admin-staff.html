@@ -129,9 +129,9 @@
         const approve = document.createElement("button");
         approve.type = "button";
         approve.textContent = app.status === "APPROVED"
-          ? (app.has_staff ? "Staff account created" : "Create staff login")
+          ? (app.has_staff ? "Send inbox invitation" : "Create staff login")
           : "Approve";
-        approve.disabled = app.status === "APPROVED" && (app.has_staff || app.staff_active === false);
+        approve.disabled = app.status === "APPROVED" && app.staff_active === false;
         approve.addEventListener("click", () => updateApplication(app.id, "APPROVED", note.value, card));
         const decline = document.createElement("button");
         decline.type = "button";

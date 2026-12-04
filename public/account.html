@@ -1284,7 +1284,18 @@ async function loadNotifications() {
         });
         row.appendChild(button);
       }
-      if (item.reference) {
+      if (item.notification_type === "STAFF_INVITATION" && /^[a-f0-9]{64}$/i.test(String(item.reference || ""))) {
+        const setupLink = document.createElement("a");
+        setupLink.href = "/staff-setup.html?token=" + encodeURIComponent(item.reference);
+        setupLink.textContent = "Set Up Staff Account";
+        setupLink.className = "primary-button";
+        setupLink.style.cssText = "display:inline-block;margin-top:10px;padding:10px 14px;text-decoration:none;text-align:center;border-radius:8px";
+        setupLink.setAttribute("aria-label", "Set up your BHADEX PLUGS staff account");
+        copy.appendChild(setupLink);
+        const expiry = document.createElement("small");
+        expiry.textContent = "This one-time link expires in 24 hours.";
+        copy.appendChild(expiry);
+      } else if (item.reference) {
         const ref = document.createElement("small"); ref.textContent = "Order: " + item.reference; copy.appendChild(ref);
       }
       list.appendChild(row);

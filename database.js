@@ -452,6 +452,22 @@ async function initializeDatabase() {
       ON staff_applications(status, created_at DESC);
   `);
 
+  // Owner-managed operating expenses for accurate net-profit reporting.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS business_expenses (
+      id BIGSERIAL PRIMARY KEY,
+      description VARCHAR(180) NOT NULL,
+      category VARCHAR(50) NOT NULL DEFAULT 'GENERAL',
+      amount NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+      expense_date DATE NOT NULL DEFAULT CURRENT_DATE,
+      notes VARCHAR(1000) NOT NULL DEFAULT '',
+      created_by VARCHAR(100) NOT NULL DEFAULT 'Admin',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS business_expenses_date_idx
+      ON business_expenses(expense_date DESC, id DESC);
+  `);
+
   console.log("BHADEX PLUGS database initialized.");
 }
 

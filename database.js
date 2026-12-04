@@ -431,6 +431,27 @@ async function initializeDatabase() {
     );
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS staff_applications (
+      id BIGSERIAL PRIMARY KEY,
+      customer_id BIGINT NOT NULL UNIQUE REFERENCES customers(id) ON DELETE CASCADE,
+      customer_name VARCHAR(100) NOT NULL,
+      customer_email VARCHAR(255) NOT NULL,
+      desired_role VARCHAR(20) NOT NULL DEFAULT 'FULFILMENT'
+        CHECK (desired_role IN ('FULFILMENT','MANAGER')),
+      experience VARCHAR(2000) NOT NULL DEFAULT '',
+      availability VARCHAR(200) NOT NULL DEFAULT '',
+      message VARCHAR(2000) NOT NULL DEFAULT '',
+      status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING','APPROVED','DECLINED')),
+      admin_note VARCHAR(1000) NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS staff_applications_status_created_idx
+      ON staff_applications(status, created_at DESC);
+  `);
+
   console.log("BHADEX PLUGS database initialized.");
 }
 

@@ -1591,6 +1591,12 @@ app.post("/api/customer/email-change/confirm", requireCustomer, async (req, res)
   } finally { client.release(); }
 });
 
+// CUSTOMER SESSION CHECK — refreshes the signed-in customer's session.
+app.get("/api/customer/session", requireCustomer, (req, res) => {
+  req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
+  return res.json({ success: true });
+});
+
 // GET CUSTOMER ACCOUNT DETAILS
 app.get("/api/customer/me", requireCustomer, async (req, res) => {
   try {

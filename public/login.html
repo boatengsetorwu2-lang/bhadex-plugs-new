@@ -90,6 +90,13 @@ const form = document.getElementById("loginForm");
 const message = document.getElementById("message");
 const button = document.getElementById("loginButton");
 
+// If this device already has a valid customer session, skip the login form.
+fetch("/api/customer/session", { credentials: "same-origin" })
+  .then(response => {
+    if (response.ok) window.location.replace("account.html");
+  })
+  .catch(() => {});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 

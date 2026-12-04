@@ -1299,6 +1299,78 @@
       return data;
     }
 
+    // ANNOUNCEMENT PUBLISHING + VISIBLE SAVE FEEDBACK
+    async function loadAnnouncements() {
+      const message = document.getElementById("announcementsMessage");
+      const list = document.getElementById("announcementsList");
+      if (!message || !list) return;
+      try {
+        const data = await request("/api/features/admin/announcements");
+        const items = Array.isArray(data.announcements) ? data.announcements : [];
+        list.replaceChildren();
+        if (!items.length) {
+          message.textContent = "No announcements have been created yet.";
+          return;
+        }
+        items.forEach(item => {
+          const card = document.createElement("div");
+          card.className = "inventory-item";
+          const copy = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = item.message || "Announcement";
+          const detail = document.createElement("p");
+          detail.className = "muted";
+          detail.textContent = (item.active ? "PUBLISHED" : "NOT PUBLISHED") +
+            (item.created_at ? " · " + new Date(item.created_at).toLocaleString() : "");
+          copy.append(title, detail);
+          card.appendChild(copy);
+          list.appendChild(card);
+        });
+        message.textContent = items.length + " announcement(s) saved. Latest announcement is " +
+          (items[0].active ? "published" : "not published") + ".";
+      } catch (error) {
+        message.textContent = "Could not load announcements: " + error.message;
+      }
+    }
+
+    document.getElementById("announcementForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const message = document.getElementById("announcementsMessage");
+      const button = document.getElementById("announcementSubmitBtn");
+      const text = document.getElementById("announcementMessageInput").value.trim();
+      const link = document.getElementById("announcementLinkInput").value.trim();
+      const active = document.getElementById("announcementActiveInput").checked;
+      if (!text) {
+        message.textContent = "Please enter an announcement message.";
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Publishing…";
+      message.textContent = "Saving your announcement…";
+      try {
+        const result = await request("/api/features/admin/announcements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, linkUrl: link, active })
+        });
+        document.getElementById("announcementMessageInput").value = "";
+        document.getElementById("announcementLinkInput").value = "";
+        document.getElementById("announcementActiveInput").checked = true;
+        message.textContent = result.announcement
+          ? (result.announcement.active ? "✓ Announcement published successfully." : "✓ Announcement saved as unpublished.")
+          : "✓ Announcement saved successfully.";
+        await loadAnnouncements();
+        message.textContent = result.announcement
+          ? (result.announcement.active ? "✓ Announcement published successfully." : "✓ Announcement saved as unpublished.")
+          : "✓ Announcement saved successfully.";
+      } catch (error) {
+        message.textContent = "Publishing failed: " + error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Publish Announcement";
+      }
+    });
+
     // SOUND ALERT
     function playNotificationSound() {
       if (!soundEnabled) return;

@@ -901,9 +901,10 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
       const message = clean(req.body?.message, 300);
       const linkUrl = clean(req.body?.linkUrl, 500);
       if (message.length < 3) return res.status(400).json({ error: "Enter an announcement." });
+      const active = req.body?.active !== false;
       const result = await pool.query(
-        "INSERT INTO store_announcements(message, link_url) VALUES($1,$2) RETURNING *",
-        [message, linkUrl || null]
+        "INSERT INTO store_announcements(message, link_url, active) VALUES($1,$2,$3) RETURNING *",
+        [message, linkUrl || null, active]
       );
       await logAdminActivity(req, "Announcement created", message);
       res.status(201).json({ announcement: result.rows[0] });

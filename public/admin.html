@@ -1025,15 +1025,6 @@
       </div>
 
     </section>
-      <!-- REFUND MANAGEMENT -->
-      <section class="panel" id="refundManagementPanel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-          <div><h2>Refund Management</h2><p class="muted">Review customer requests. Approval does not send money; process any refund separately with the payment provider.</p></div>
-          <button type="button" class="secondary" id="refreshRefundsBtn">Refresh Requests</button>
-        </div>
-        <p id="refundsMessage" class="message" aria-live="polite">Refund requests load after login.</p>
-        <div id="refundRequestsList"></div>
-      </section>
 
   </div>
 
@@ -1098,7 +1089,7 @@
 
       const categories = [
         { name: "Orders & Customers", match: /order|customer|abandoned/i },
-        { name: "Store Management", match: /product|inventory|coupon|gift card|refund/i },
+        { name: "Store Management", match: /product|inventory|coupon|gift card/i },
         { name: "Team Management", match: /staff|team/i },
         { name: "Customer Service", match: /chat|support|review|ticket/i },
         { name: "Marketing", match: /announcement|newsletter|referral|promotional/i },
@@ -1778,7 +1769,6 @@
             });
             document.getElementById("adminSupportMessage").textContent = result.emailMessage || "Ticket updated.";
             await loadAdminSupport();
-        await loadAdminRefunds();
           } catch (error) {
             document.getElementById("adminSupportMessage").textContent = error.message;
             save.disabled = false;

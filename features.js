@@ -1623,6 +1623,75 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     }catch(error){console.error("Database health check failed:",error.message);res.status(503).json({healthy:false,error:"Database health check failed."});}
   });
 
+  // BUSINESS CENTRE: owner-only expense records and net sales summary.
+  router.get("/admin/business-centre", requireAdmin, async (req, res) => {
+    try {
+      const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || "")) ? req.query.from : null;
+      const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to || "")) ? req.query.to : null;
+      const values = [from, to];
+      const where = "WHERE o.status = 'PAID' AND ($1::date IS NULL OR o.created_at >= $1::date) AND ($2::date IS NULL OR o.created_at < ($2::date + INTERVAL '1 day'))";
+      const [sales, expenses] = await Promise.all([
+        pool.query(`SELECT COUNT(*)::int AS paid_orders, COALESCE(SUM(amount),0)::numeric(12,2) AS gross_sales
+          FROM orders o ${where}`, values),
+        pool.query(`SELECT COUNT(*)::int AS expense_count, COALESCE(SUM(amount),0)::numeric(12,2) AS total_expenses
+          FROM business_expenses e
+          WHERE ($1::date IS NULL OR e.expense_date >= $1::date)
+            AND ($2::date IS NULL OR e.expense_date <= $2::date)`, [from, to])
+      ]);
+      res.json({
+        paidOrders: sales.rows[0].paid_orders,
+        grossSales: sales.rows[0].gross_sales,
+        expenseCount: expenses.rows[0].expense_count,
+        totalExpenses: expenses.rows[0].total_expenses,
+        estimatedNet: (Number(sales.rows[0].gross_sales) - Number(expenses.rows[0].total_expenses)).toFixed(2),
+        expenses: (await pool.query(`SELECT id,description,category,amount,expense_date,notes,created_at
+          FROM business_expenses
+          WHERE ($1::date IS NULL OR expense_date >= $1::date)
+            AND ($2::date IS NULL OR expense_date <= $2::date)
+          ORDER BY expense_date DESC,id DESC LIMIT 250`, [from,to])).rows
+      });
+    } catch (error) {
+      console.error("Business centre summary failed:", error.message);
+      res.status(500).json({ error: "Unable to load business centre records." });
+    }
+  });
+
+  router.post("/admin/business-centre/expenses", requireAdmin, async (req, res) => {
+    try {
+      const description = clean(req.body?.description, 180);
+      const category = clean(req.body?.category, 50).toUpperCase() || "GENERAL";
+      const amount = Number(req.body?.amount);
+      const expenseDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.expenseDate || "")) ? req.body.expenseDate : null;
+      const notes = clean(req.body?.notes, 1000);
+      if (description.length < 2 || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || !expenseDate) {
+        return res.status(400).json({ error: "Enter a description, valid positive amount and expense date." });
+      }
+      const result = await pool.query(`INSERT INTO business_expenses(description,category,amount,expense_date,notes)
+        VALUES($1,$2,$3,$4,$5)
+        RETURNING id,description,category,amount,expense_date,notes,created_at`,
+        [description,category,amount,expenseDate,notes]);
+      await logAdminActivity(req, "Expense recorded", `${description} · GHS ${amount.toFixed(2)}`);
+      res.status(201).json({ expense: result.rows[0] });
+    } catch (error) {
+      console.error("Expense creation failed:", error.message);
+      res.status(500).json({ error: "Unable to save this expense." });
+    }
+  });
+
+  router.delete("/admin/business-centre/expenses/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid expense record." });
+      const result = await pool.query("DELETE FROM business_expenses WHERE id=$1 RETURNING description,amount", [id]);
+      if (!result.rowCount) return res.status(404).json({ error: "Expense record not found." });
+      await logAdminActivity(req, "Expense removed", result.rows[0].description);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Expense removal failed:", error.message);
+      res.status(500).json({ error: "Unable to remove this expense." });
+    }
+  });
+
   return router;
 };
 

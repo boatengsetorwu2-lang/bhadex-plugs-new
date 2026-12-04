@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808"><title>BHADEX PLUGS | Business Centre</title>
+<style>
+:root{color-scheme:dark;--red:#ff263d;--bg:#080808;--panel:#141414;--line:#303030;--muted:#aaa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px/1.5 Arial,sans-serif;padding:20px}
+main{max-width:1100px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 24px}
+a,button{cursor:pointer}a{color:#ff6475}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.muted{color:var(--muted);font-size:13px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:#0d0d0d;border:1px solid var(--line);padding:16px;border-radius:11px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:25px;margin-top:7px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+input,select,textarea,button{font:inherit;border-radius:8px;padding:11px;border:1px solid var(--line);background:#090909;color:#fff;min-width:0}
+button{background:var(--red);border-color:var(--red);font-weight:bold}button:disabled{opacity:.55}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);font-size:13px}td button{padding:6px 9px;font-size:12px}
+.table-wrap{overflow-x:auto}.message{min-height:22px;color:#ff9aa5}h1{font-size:25px}h2{font-size:18px;margin:0 0 7px}
+@media(max-width:560px){body{padding:12px}.panel{padding:13px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat strong{font-size:19px}th,td{white-space:nowrap}}
+</style></head>
+<body><main>
+<header><div><h1>BHADEX <span style="color:var(--red)">BUSINESS CENTRE</span></h1><p class="muted">Owner-only expense records and estimated operating performance.</p></div><a href="/admin.html">← Back to Admin</a></header>
+<section class="panel"><h2>Reporting period</h2><p class="muted">Figures use paid orders and recorded expenses. Estimated net is not audited profit and excludes unrecorded costs, provider fees and taxes.</p>
+<form id="filterForm"><label>From date<input type="date" id="fromDate"></label><label>To date<input type="date" id="toDate"></label><button type="submit">Apply dates</button></form></section>
+<section class="stats" aria-live="polite">
+<div class="stat"><small>Paid orders</small><strong id="paidOrders">—</strong></div><div class="stat"><small>Gross sales (GHS)</small><strong id="grossSales">—</strong></div><div class="stat"><small>Expenses (GHS)</small><strong id="expensesTotal">—</strong></div><div class="stat"><small>Estimated net (GHS)</small><strong id="estimatedNet">—</strong></div>
+</section>
+<section class="panel"><h2>Record an expense</h2><p class="muted">Record costs such as supplier payments, service fees, internet or marketing. Do not enter customer payment details.</p>
+<form id="expenseForm"><label>Description<input id="description" maxlength="180" required placeholder="e.g. Supplier payment"></label><label>Category<select id="category"><option>SUPPLIER</option><option>OPERATIONS</option><option>MARKETING</option><option>SOFTWARE</option><option>INTERNET</option><option>FEES</option><option>GENERAL</option></select></label><label>Amount (GHS)<input id="amount" type="number" min="0.01" max="10000000" step="0.01" required></label><label>Date<input id="expenseDate" type="date" required></label><label style="grid-column:1/-1">Notes (optional)<input id="notes" maxlength="1000"></label><button id="saveExpense" type="submit">Save expense</button></form><p id="message" class="message" role="status"></p></section>
+<section class="panel"><h2>Expense history</h2><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount (GHS)</th><th>Action</th></tr></thead><tbody id="expenseRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const money=value=>"GH₵ "+Number(value||0).toLocaleString("en-GH",{minimumFractionDigits:2,maximumFractionDigits:2});
+async function api(url,options={}){const r=await fetch(url,{...options,credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"Request failed.");return data;}
+function filters(){const q=new URLSearchParams();if($("fromDate").value)q.set("from",$("fromDate").value);if($("toDate").value)q.set("to",$("toDate").value);return q.toString();}
+async function load(){try{const data=await api("/api/features/admin/business-centre?"+filters());$("paidOrders").textContent=data.paidOrders;$("grossSales").textContent=money(data.grossSales);$("expensesTotal").textContent=money(data.totalExpenses);$("estimatedNet").textContent=money(data.estimatedNet);const body=$("expenseRows");body.replaceChildren();if(!data.expenses.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="No expenses recorded in this period.";tr.append(td);body.append(tr);}data.expenses.forEach(item=>{const tr=document.createElement("tr");[new Date(item.expense_date+"T00:00:00").toLocaleDateString(),item.description,item.category,money(item.amount)].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.append(td);});const td=document.createElement("td"),btn=document.createElement("button");btn.type="button";btn.textContent="Delete";btn.addEventListener("click",()=>removeExpense(item.id));td.append(btn);tr.append(td);body.append(tr);});}catch(error){$("message").textContent=error.message;if(error.message.toLowerCase().includes("log in"))location.href="/admin.html";}}
+$("filterForm").addEventListener("submit",event=>{event.preventDefault();load();});
+$("expenseForm").addEventListener("submit",async event=>{event.preventDefault();const button=$("saveExpense");button.disabled=true;button.textContent="Saving…";$("message").textContent="";try{await api("/api/features/admin/business-centre/expenses",{method:"POST",body:JSON.stringify({description:$("description").value,category:$("category").value,amount:$("amount").value,expenseDate:$("expenseDate").value,notes:$("notes").value})});$("expenseForm").reset();$("expenseDate").value=new Date().toISOString().slice(0,10);$("message").textContent="Expense saved.";await load();}catch(error){$("message").textContent=error.message;}finally{button.disabled=false;button.textContent="Save expense";}});
+async function removeExpense(id){if(!confirm("Delete this expense record?"))return;try{await api("/api/features/admin/business-centre/expenses/"+id,{method:"DELETE"});$("message").textContent="Expense removed.";await load();}catch(error){$("message").textContent=error.message;}}
+$("expenseDate").value=new Date().toISOString().slice(0,10);load();
+</script></body></html>

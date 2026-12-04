@@ -1040,7 +1040,7 @@
     let knownPaidOrderRefs = null;
     let notificationItems = [];
     let notificationCount = 0;
-    let soundEnabled = false;
+    let soundEnabled = localStorage.getItem("bhadexAdminSound") === "on";
 
     let adminNavigationReady = false;
 
@@ -1487,6 +1487,39 @@
 
     document.getElementById("enablePushBtn").addEventListener("click", enableBackgroundAlerts);
 
+    // Restore an existing device subscription after admin login. Permission is
+    // requested only from the user's first explicit button tap.
+    async function restoreExistingBackgroundAlerts() {
+      const button = document.getElementById("enablePushBtn");
+      const status = document.getElementById("pushStatus");
+      try {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window) ||
+            !window.isSecureContext || !("Notification" in window)) return;
+        if (Notification.permission !== "granted") {
+          status.textContent = "Tap Enable Background Alerts once and allow notifications on this device.";
+          return;
+        }
+        const registration = await navigator.serviceWorker.register("/service-worker.js", { scope: "/admin-app/" });
+        await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          status.textContent = "Notification permission is allowed, but this device has no saved push subscription. Tap Enable Background Alerts once.";
+          return;
+        }
+        await request("/api/admin/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription: subscription.toJSON() })
+        });
+        button.textContent = "Background Alerts Enabled";
+        button.disabled = true;
+        status.textContent = "Background alerts are enabled on this device.";
+      } catch (error) {
+        status.textContent = "Could not restore background alerts: " + (error.message || "Please enable them again.");
+        button.disabled = false;
+      }
+    }
+
     async function sendBackgroundTestAlert() {
       const button = document.getElementById("testPushBtn");
       const status = document.getElementById("pushStatus");
@@ -1895,6 +1928,8 @@
         await loadStoreOperations();
         await loadCurrencyRatesAdmin();
         startOrderPolling();
+        document.getElementById("soundBtn").textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+        await restoreExistingBackgroundAlerts();
 
       } catch (error) {
         loginMessage.textContent = error.message;
@@ -2436,6 +2471,9 @@
       "click",
       () => {
         soundEnabled = !soundEnabled;
+        try {
+          localStorage.setItem("bhadexAdminSound", soundEnabled ? "on" : "off");
+        } catch (_) {}
 
         const button = document.getElementById("soundBtn");
 

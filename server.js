@@ -1834,11 +1834,66 @@ app.patch("/api/staff/orders/:reference/status", requireStaff, async (req, res) 
        delivered_at = CASE WHEN $1 = 'DELIVERED' THEN COALESCE(delivered_at, NOW()) ELSE delivered_at END,
        fulfillment_updated_at = NOW(), updated_at = NOW()
        WHERE reference = $2 AND status = 'PAID'
-       RETURNING reference, product, package, fulfillment_status`,
+       RETURNING reference, product, package AS package_name, customer_email,
+                 fulfillment_status, fulfillment_updated_at`,
       [status, reference]
     );
     if (!result.rows.length) return res.status(404).json({ error: "Paid order not found." });
-    return res.json({ order: result.rows[0] });
+
+    const order = result.rows[0];
+    const staffResult = await pool.query(
+      "SELECT name FROM staff_accounts WHERE id = $1 LIMIT 1",
+      [req.session.staffId]
+    );
+    const staffName = staffResult.rows[0]?.name || "Fulfilment staff";
+
+    try {
+      await pool.query(
+        "INSERT INTO admin_activity_log(actor, action, details) VALUES($1, $2, $3)",
+        ["Staff: " + staffName, "Order delivery status changed",
+         order.reference + " · " + order.fulfillment_status]
+      );
+    } catch (logError) {
+      console.error("Staff activity log error:", logError.message);
+    }
+
+    if (order.customer_email) {
+      try {
+        const customer = await pool.query(
+          "SELECT id FROM customers WHERE LOWER(email) = LOWER($1) LIMIT 1",
+          [order.customer_email]
+        );
+        if (customer.rows.length) {
+          const label = status === "DELIVERED" ? "Delivered" : "Processing";
+          await pool.query(
+            `INSERT INTO customer_notifications
+               (customer_id, title, message, notification_type, reference)
+             VALUES($1, $2, $3, 'ORDER_UPDATE', $4)`,
+            [customer.rows[0].id, "Order status updated",
+             order.product + " (" + order.package_name + ") is now " + label + ".",
+             order.reference]
+          );
+        }
+      } catch (notificationError) {
+        console.error("Staff customer notification error:", notificationError.message);
+      }
+
+      try {
+        await sendOrderStatusEmail(order);
+      } catch (emailError) {
+        console.error("Staff order status email error:", emailError.response?.data || emailError.message);
+      }
+    }
+
+    return res.json({
+      order: {
+        reference: order.reference,
+        product: order.product,
+        package: order.package_name,
+        fulfillment_status: order.fulfillment_status,
+        fulfillment_updated_at: order.fulfillment_updated_at
+      }
+    });
   } catch (error) {
     console.error("Staff order update error:", error.message);
     return res.status(500).json({ error: "Unable to update order status." });

@@ -272,6 +272,7 @@ async function initializeDatabase() {
       active BOOLEAN NOT NULL DEFAULT TRUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE store_announcements ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
 
     CREATE TABLE IF NOT EXISTS admin_activity_log (
       id BIGSERIAL PRIMARY KEY,

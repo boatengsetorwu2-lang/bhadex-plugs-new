@@ -652,6 +652,8 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
     <h2>Apply to Join BHADEX PLUGS</h2>
     <p class="muted">Customers can apply to be considered for a staff role. Every application is reviewed by the owner. Submitting an application does not create staff access or guarantee approval.</p>
     <div id="staffApplicationStatus" class="message" role="status">Checking your application status…</div>
+    <div class="form-group"><label for="staffApplicantName">Full name (from your customer account)</label><input id="staffApplicantName" type="text" readonly aria-readonly="true" placeholder="Loading account name..." style="width:100%;padding:14px;background:#090914;border:1px solid #39395e;border-radius:9px;color:white"></div>
+    <div class="form-group"><label for="staffApplicantEmail">Gmail / account email (from your customer account)</label><input id="staffApplicantEmail" type="email" readonly aria-readonly="true" placeholder="Loading account email..." style="width:100%;padding:14px;background:#090914;border:1px solid #39395e;border-radius:9px;color:white"></div>
     <form id="staffApplicationForm">
       <div class="form-group"><label for="staffExperience">Relevant experience or skills</label><textarea id="staffExperience" rows="4" maxlength="2000" required placeholder="Tell us about your relevant experience or skills (at least 20 characters)." style="width:100%;padding:14px;background:#090914;border:1px solid #39395e;border-radius:9px;color:white"></textarea></div>
       <div class="form-group"><label for="staffAvailability">When are you available?</label><input id="staffAvailability" maxlength="200" required placeholder="Example: Weekdays after 4pm"></div>
@@ -1061,6 +1063,8 @@ async function loadStaffApplication() {
   const form = document.getElementById("staffApplicationForm");
   try {
     const data = await apiRequest("/api/customer/staff-application");
+    document.getElementById("staffApplicantName").value = data.customer?.name || "";
+    document.getElementById("staffApplicantEmail").value = data.customer?.email || "";
     const application = data.application;
     if (application) {
       const label = application.status === "PENDING" ? "Under review" : application.status === "APPROVED" ? "Approved" : "Previously declined";

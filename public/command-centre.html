@@ -43,6 +43,32 @@ header{position:sticky;top:0;z-index:5;background:rgba(8,8,8,.94);backdrop-filte
 <section class="card"><div class="section-head"><div><h2>Top products</h2><p class="muted">Best-performing products this month.</p></div><a href="/admin.html">Manage</a></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Orders</th><th>Revenue</th></tr></thead><tbody id="productsBody"><tr><td colspan="3">Loading…</td></tr></tbody></table></div></section>
 <section class="card"><h2>Customer snapshot</h2><p class="muted">Customer relationship overview.</p><div class="metric-value" id="customerTotal">—</div><p class="muted">Registered customers</p><div class="metric-note" id="customerGrowth">—</div><p style="margin-top:16px"><a href="/admin.html">Open customer management →</a></p></section>
 </div>
+
+<section class="card" style="margin-top:15px">
+ <div class="section-head"><div><h2>Automated Business Reports</h2><p class="muted">Choose a date range, review sales and expenses, and export a CSV report.</p></div></div>
+ <form id="reportFilter" class="goal-form" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  <label class="muted">From <input id="reportFrom" type="date"></label><label class="muted">To <input id="reportTo" type="date"></label><button class="primary" type="submit">Generate report</button>
+ </form>
+ <div class="grid" style="margin-top:14px;grid-template-columns:repeat(4,minmax(0,1fr))">
+  <div class="card"><div class="metric-label">Gross paid sales</div><div class="metric-value" id="reportGross">—</div></div>
+  <div class="card"><div class="metric-label">Recorded expenses</div><div class="metric-value" id="reportExpenses">—</div></div>
+  <div class="card"><div class="metric-label">Estimated net</div><div class="metric-value" id="reportNet">—</div></div>
+  <div class="card"><div class="metric-label">Paid orders</div><div class="metric-value" id="reportOrders">—</div></div>
+ </div>
+ <div class="actions" style="margin-top:12px"><button id="reportCsvBtn" type="button">Download report CSV</button><a href="/business-centre.html">Manage business expenses →</a></div>
+ <p class="muted" id="reportNote">Select a date range and generate a report.</p>
+ <div class="table-wrap"><table><thead><tr><th>Date</th><th>Paid orders</th><th>Revenue</th></tr></thead><tbody id="reportDailyBody"><tr><td colspan="3">No report generated yet.</td></tr></tbody></table></div>
+</section>
+<section class="card" style="margin-top:15px">
+ <h2>Scheduled Email Reports</h2><p class="muted">Send reports to your chosen email at 7:00 AM Ghana time. Daily reports cover yesterday; weekly and monthly reports cover the previous completed period.</p>
+ <form id="reportSettingsForm" class="goal-form" style="grid-template-columns:1.5fr 1fr auto">
+  <input id="reportEmail" type="email" placeholder="Email address for business reports">
+  <select id="reportFrequency"><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option><option value="OFF">Off</option></select>
+  <button class="primary" type="submit">Save schedule</button>
+ </form><p class="muted" id="reportSettingsMessage">Configure an email address to enable scheduled reports.</p>
+ <p class="muted">Scheduled reports and renewal emails require the web service to be awake. A sleeping free-tier service may delay scheduled emails.</p>
+</section>
+
 <div class="columns">
 <section class="card"><h2>Admin activity log</h2><p class="muted">Recent changes recorded by the admin system.</p><div class="feed" id="auditFeed"><div class="empty">Loading activity…</div></div></section>
 <section class="card"><h2>Operations snapshot</h2><p class="muted">Current order and support workload.</p><div class="feed" id="operations"><div class="empty">Loading operations…</div></div><p class="muted" style="margin-top:14px">Revenue is gross paid-order revenue. It is not net profit and excludes provider fees, taxes and costs not recorded in the Business Centre.</p></section>
@@ -99,6 +125,41 @@ function drawProducts(rows){const body=$('productsBody');body.replaceChildren();
 $('refreshBtn').addEventListener('click',load);
 $('goalForm').addEventListener('submit',async e=>{e.preventDefault();const target=Number($('goalInput').value);if(!Number.isFinite(target)||target<=0){notice('Enter a valid target amount.','error');return;}const btn=$('goalForm').querySelector('button');btn.disabled=true;try{const r=await fetch('/api/features/admin/business-goal',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetAmount:target})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not save goal.');notice('Monthly sales goal saved.','ok');await load();}catch(err){notice(err.message,'error');}finally{btn.disabled=false;}});
 $('csvBtn').addEventListener('click',()=>{if(!reportData){notice('Load the report before exporting.','error');return;}const rows=[['Section','Name','Orders','Revenue GHS'],['Summary','Paid orders',reportData.sales?.paid_orders||0,''],['Summary','Month revenue','',reportData.sales?.revenue||0],...(reportData.daily||[]).map(x=>['Daily sales',x.day,x.orders,x.revenue]),...(reportData.topProducts||[]).map(x=>['Top product',x.product,x.orders,x.revenue])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='bhadex-business-report.csv';a.click();URL.revokeObjectURL(url);});
+
+let selectedReport=null;
+async function loadReportSettings(){
+ try{const r=await fetch('/api/features/admin/report-settings',{credentials:'same-origin'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to load report settings.');$('reportEmail').value=d.settings.report_email||'';$('reportFrequency').value=d.settings.frequency||'WEEKLY';$('reportSettingsMessage').textContent='Scheduled reports are sent at 7:00 AM Ghana time.';}
+ catch(e){$('reportSettingsMessage').textContent=e.message;}
+}
+async function generateBusinessReport(event){
+ if(event)event.preventDefault();
+ const from=$('reportFrom').value,to=$('reportTo').value;
+ const params=new URLSearchParams();if(from)params.set('from',from);if(to)params.set('to',to);
+ try{
+  const r=await fetch('/api/features/admin/reports?'+params.toString(),{credentials:'same-origin'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to generate report.');
+  selectedReport=d;const s=d.summary||{};
+  $('reportGross').textContent=money(s.gross_sales);$('reportExpenses').textContent=money(s.total_expenses);$('reportNet').textContent=money(s.estimated_net);$('reportOrders').textContent=Number(s.paid_orders||0).toLocaleString();
+  const body=$('reportDailyBody');body.replaceChildren();
+  if(!(d.daily||[]).length){const tr=node('tr');const td=node('td','','No orders in this date range.');td.colSpan=3;tr.append(td);body.append(tr);}
+  (d.daily||[]).forEach(day=>{const tr=node('tr');tr.append(node('td','',day.day),node('td','',String(day.paid_orders||0)),node('td','',money(day.revenue)));body.append(tr);});
+  $('reportNote').textContent=(from||'All dates')+' to '+(to||'Today')+'. '+d.disclaimer;
+ }catch(e){$('reportNote').textContent=e.message;}
+}
+$('reportFilter').addEventListener('submit',generateBusinessReport);
+$('reportCsvBtn').addEventListener('click',()=>{
+ if(!selectedReport){$('reportNote').textContent='Generate a report first.';return;}
+ const s=selectedReport.summary||{};
+ const rows=[['Metric','Value'],['From',selectedReport.from||'All'],['To',selectedReport.to||'All'],['Paid orders',s.paid_orders||0],['Gross paid sales GHS',s.gross_sales||0],['Recorded expenses GHS',s.total_expenses||0],['Estimated net GHS',s.estimated_net||0],[],['Date','Paid orders','Revenue GHS'],...(selectedReport.daily||[]).map(x=>[x.day,x.paid_orders,x.revenue])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='bhadex-business-report.csv';a.click();URL.revokeObjectURL(url);
+});
+$('reportSettingsForm').addEventListener('submit',async e=>{
+ e.preventDefault();const btn=e.currentTarget.querySelector('button');btn.disabled=true;
+ try{const r=await fetch('/api/features/admin/report-settings',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('reportEmail').value,frequency:$('reportFrequency').value})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not save report settings.');$('reportSettingsMessage').textContent=d.message;}
+ catch(err){$('reportSettingsMessage').textContent=err.message;}finally{btn.disabled=false;}
+});
+loadReportSettings();
+
 load();
 </script>
 </body></html>

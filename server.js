@@ -685,11 +685,12 @@ app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
+  rolling: true,
   cookie: {
     httpOnly: true,
     secure: "auto",
     sameSite: "strict",
-    maxAge: 4 * 60 * 60 * 1000
+    maxAge: 30 * 24 * 60 * 60 * 1000
   }
 }));
 
@@ -2238,6 +2239,12 @@ app.patch("/api/staff/orders/:reference/status", requireStaff, async (req, res) 
     console.error("Staff order update error:", error.message);
     return res.status(500).json({ error: "Unable to update order status." });
   }
+});
+
+// ADMIN SESSION CHECK — lets the admin dashboard restore an existing login.
+app.get("/api/admin/session", requireAdmin, (req, res) => {
+  req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
+  return res.json({ success: true });
 });
 
 // ADMIN LOGIN

@@ -1713,7 +1713,7 @@
         });
         message.textContent = result.message + " Customer accounts removed: " + result.deletedCustomers + ".";
         input.value = "";
-        await Promise.allSettled([loadOrders(), loadCustomers(), loadAdminAnalytics?.(), loadDatabaseHealth()]);
+        await Promise.allSettled([loadOrders(), loadCustomers(), loadDatabaseHealth()]);
       } catch (error) {
         message.textContent = "Could not clear test records: " + error.message;
       } finally {

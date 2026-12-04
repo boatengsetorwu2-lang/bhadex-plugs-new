@@ -95,9 +95,10 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
   // Public catalogue, announcement and approved reviews
   router.get("/public", async (req, res) => {
     try {
+      await pool.query("UPDATE store_announcements SET active = FALSE WHERE active = TRUE AND expires_at IS NOT NULL AND expires_at <= NOW()");
       const [products, announcements] = await Promise.all([
         pool.query("SELECT * FROM store_products WHERE active = TRUE ORDER BY sort_order, name"),
-        pool.query("SELECT id, message, link_url FROM store_announcements WHERE active = TRUE ORDER BY created_at DESC LIMIT 3")
+        pool.query("SELECT id, message, link_url FROM store_announcements WHERE active = TRUE AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY created_at DESC LIMIT 3")
       ]);
       res.json({ products: products.rows, announcements: announcements.rows });
     } catch (error) {
@@ -886,9 +887,11 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     }
   });
 
+  // Admin announcement management, including scheduled expiry.
   router.get("/admin/announcements", requireAdmin, async (req, res) => {
     try {
-      const result = await pool.query("SELECT * FROM store_announcements ORDER BY created_at DESC LIMIT 100");
+      await pool.query("UPDATE store_announcements SET active = FALSE WHERE active = TRUE AND expires_at IS NOT NULL AND expires_at <= NOW()");
+      const result = await pool.query("SELECT id, message, link_url, active, expires_at, created_at FROM store_announcements ORDER BY created_at DESC LIMIT 100");
       res.json({ announcements: result.rows });
     } catch (error) {
       console.error("Announcements admin error:", error.message);
@@ -898,19 +901,58 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
 
   router.post("/admin/announcements", requireAdmin, async (req, res) => {
     try {
-      const message = clean(req.body?.message, 300);
-      const linkUrl = clean(req.body?.linkUrl, 500);
-      if (message.length < 3) return res.status(400).json({ error: "Enter an announcement." });
+      const message = clean(req.body?.message, 240);
+      const linkUrl = clean(req.body?.linkUrl, 500) || null;
       const active = req.body?.active !== false;
-      const result = await pool.query(
-        "INSERT INTO store_announcements(message, link_url, active) VALUES($1,$2,$3) RETURNING *",
-        [message, linkUrl || null, active]
-      );
-      await logAdminActivity(req, "Announcement created", message);
+      const expiresAt = req.body?.expiresAt ? new Date(req.body.expiresAt) : null;
+      if (!message) return res.status(400).json({ error: "Enter an announcement message." });
+      if (linkUrl) {
+        try {
+          const parsed = new URL(linkUrl);
+          if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Invalid protocol");
+        } catch {
+          return res.status(400).json({ error: "Enter a valid http or https link." });
+        }
+      }
+      if (expiresAt && (Number.isNaN(expiresAt.getTime()) || (active && expiresAt <= new Date()))) return res.status(400).json({ error: "Choose a future deactivation date and time." });
+      if (active) await pool.query("UPDATE store_announcements SET active = FALSE WHERE active = TRUE");
+      const result = await pool.query("INSERT INTO store_announcements(message, link_url, active, expires_at) VALUES($1,$2,$3,$4) RETURNING id, message, link_url, active, expires_at, created_at", [message, linkUrl, active, expiresAt]);
+      await logAdminActivity(req, "Announcement created", message + (expiresAt ? " · Expires " + expiresAt.toISOString() : ""));
       res.status(201).json({ announcement: result.rows[0] });
     } catch (error) {
       console.error("Announcement create error:", error.message);
       res.status(500).json({ error: "Unable to create announcement." });
+    }
+  });
+
+  router.patch("/admin/announcements/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid announcement." });
+      const current = await pool.query("SELECT id, message, link_url, active, expires_at FROM store_announcements WHERE id = $1", [id]);
+      if (!current.rows.length) return res.status(404).json({ error: "Announcement not found." });
+      const old = current.rows[0];
+      const message = req.body?.message === undefined ? old.message : clean(req.body.message, 240);
+      const linkUrl = req.body?.linkUrl === undefined ? old.link_url : (clean(req.body.linkUrl, 500) || null);
+      const active = typeof req.body?.active === "boolean" ? req.body.active : old.active;
+      const expiresAt = req.body?.expiresAt === undefined ? old.expires_at : (req.body.expiresAt ? new Date(req.body.expiresAt) : null);
+      if (!message) return res.status(400).json({ error: "Enter an announcement message." });
+      if (linkUrl) {
+        try {
+          const parsed = new URL(linkUrl);
+          if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Invalid protocol");
+        } catch {
+          return res.status(400).json({ error: "Enter a valid http or https link." });
+        }
+      }
+      if (expiresAt && (Number.isNaN(new Date(expiresAt).getTime()) || (active && new Date(expiresAt) <= new Date()))) return res.status(400).json({ error: "Choose a future deactivation date and time." });
+      if (active) await pool.query("UPDATE store_announcements SET active = FALSE WHERE active = TRUE AND id <> $1", [id]);
+      const result = await pool.query("UPDATE store_announcements SET message = $1, link_url = $2, active = $3, expires_at = $4 WHERE id = $5 RETURNING id, message, link_url, active, expires_at, created_at", [message, linkUrl, active, expiresAt, id]);
+      await logAdminActivity(req, "Announcement updated", message + " · " + (active ? "Published" : "Deactivated"));
+      res.json({ announcement: result.rows[0] });
+    } catch (error) {
+      console.error("Announcement update error:", error.message);
+      res.status(500).json({ error: "Unable to update announcement." });
     }
   });
 
@@ -1065,77 +1107,6 @@ module.exports = function createFeatureRouter({ pool, requireCustomer, requireAd
     }
   });
 
-
-  // Admin announcement management
-  router.get("/admin/announcements", requireAdmin, async (req, res) => {
-    try {
-      const result = await pool.query(
-        "SELECT id, message, link_url, active, created_at FROM store_announcements ORDER BY created_at DESC LIMIT 50"
-      );
-      res.json({ announcements: result.rows });
-    } catch (error) {
-      console.error("Announcement list error:", error.message);
-      res.status(500).json({ error: "Unable to load announcements." });
-    }
-  });
-
-  router.post("/admin/announcements", requireAdmin, async (req, res) => {
-    try {
-      const message = clean(req.body?.message, 240);
-      const linkUrl = clean(req.body?.linkUrl, 500) || null;
-      const active = req.body?.active !== false;
-      if (!message) return res.status(400).json({ error: "Enter an announcement message." });
-      if (linkUrl) {
-        try {
-          const parsed = new URL(linkUrl);
-          if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Invalid protocol");
-        } catch {
-          return res.status(400).json({ error: "Enter a valid http or https link." });
-        }
-      }
-      if (active) await pool.query("UPDATE store_announcements SET active = FALSE WHERE active = TRUE");
-      const result = await pool.query(
-        "INSERT INTO store_announcements(message, link_url, active) VALUES($1,$2,$3) RETURNING id, message, link_url, active, created_at",
-        [message, linkUrl, active]
-      );
-      res.status(201).json({ announcement: result.rows[0] });
-    } catch (error) {
-      console.error("Announcement create error:", error.message);
-      res.status(500).json({ error: "Unable to create announcement." });
-    }
-  });
-
-  router.patch("/admin/announcements/:id", requireAdmin, async (req, res) => {
-    try {
-      const id = Number(req.params.id);
-      if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid announcement." });
-      const current = await pool.query("SELECT id, message, link_url, active FROM store_announcements WHERE id = $1", [id]);
-      if (!current.rows.length) return res.status(404).json({ error: "Announcement not found." });
-      const old = current.rows[0];
-      const message = req.body?.message === undefined ? old.message : clean(req.body.message, 240);
-      const linkUrl = req.body?.linkUrl === undefined ? old.link_url : (clean(req.body.linkUrl, 500) || null);
-      const active = typeof req.body?.active === "boolean" ? req.body.active : old.active;
-      if (!message) return res.status(400).json({ error: "Enter an announcement message." });
-      if (linkUrl) {
-        try {
-          const parsed = new URL(linkUrl);
-          if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Invalid protocol");
-        } catch {
-          return res.status(400).json({ error: "Enter a valid http or https link." });
-        }
-      }
-      if (active) await pool.query("UPDATE store_announcements SET active = FALSE WHERE active = TRUE AND id <> $1", [id]);
-      const result = await pool.query(
-        "UPDATE store_announcements SET message = $1, link_url = $2, active = $3 WHERE id = $4 RETURNING id, message, link_url, active, created_at",
-        [message, linkUrl, active, id]
-      );
-      await logAdminActivity(req, "Announcement updated", message + " · " + (active ? "Published" : "Hidden"));
-      res.json({ announcement: result.rows[0] });
-    } catch (error) {
-      console.error("Announcement update error:", error.message);
-      res.status(500).json({ error: "Unable to update announcement." });
-    }
-  });
 
   router.get("/admin/gift-cards", requireAdmin, async (req, res) => {
     try {

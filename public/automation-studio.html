@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808"><title>BHADEX PLUGS | Automation Studio</title>
+<style>
+:root{--red:#ff263d;--bg:#080808;--panel:#141414;--line:#303030;--muted:#aaa;--green:#69e6a1}
+*{box-sizing:border-box}body{margin:0;padding:22px;background:var(--bg);color:#fff;font:15px Arial,sans-serif}
+main{max-width:1250px;margin:auto}header,.toolbar,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1 span{color:var(--red)}h2{font-size:19px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:18px 0}
+button,input,select,textarea{font:inherit;border-radius:7px;padding:11px;background:#090909;color:#fff;border:1px solid #444}
+button{cursor:pointer;font-weight:bold}.primary{background:var(--red);border-color:var(--red)}.secondary{background:#262626}
+input,textarea,select{width:100%}textarea{min-height:70px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.builder{display:grid;grid-template-columns:250px 1fr;gap:16px}
+.palette button{width:100%;text-align:left;margin:5px 0}.step{border:1px solid #3a3a3a;border-left:4px solid var(--red);border-radius:9px;padding:13px;margin:10px 0;background:#101010}
+.step.condition{border-left-color:#e6b85c}.step.action{border-left-color:#72aaff}
+.step small{color:var(--muted)}.step-controls{display:flex;gap:6px;flex-wrap:wrap}.step-controls button{padding:6px 9px;font-size:12px}
+#log{white-space:pre-wrap;line-height:1.55;background:#090909;border:1px solid var(--line);border-radius:8px;padding:14px;min-height:70px}
+.pill{display:inline-block;border:1px solid #555;border-radius:30px;padding:5px 9px;font-size:11px;color:#ffd166}
+.workflow{border:1px solid var(--line);padding:12px;border-radius:8px;margin:8px 0}
+@media(max-width:760px){body{padding:13px}.builder,.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<header><div><h1>BHADEX <span>Automation Studio</span></h1><p class="muted">Build workflows visually. Test every path before connecting live actions.</p></div><a href="/admin.html" style="color:#fff">← Admin Dashboard</a></header>
+<div class="panel"><div class="row"><div><h2>Safe testing mode</h2><p class="muted">This version saves workflows and simulates them. It does not send messages, alter orders, process payments or contact suppliers.</p></div><span class="pill">SIMULATION ONLY</span></div></div>
+<div class="grid">
+<section class="panel"><h2>Workflow details</h2><label>Workflow name</label><input id="name" maxlength="120" placeholder="e.g. Paid order preparation"><label>Description</label><textarea id="description" maxlength="500" placeholder="What should this workflow help with?"></textarea><div class="toolbar" style="margin-top:12px"><button class="primary" id="newBtn">New workflow</button><button class="secondary" id="saveBtn">Save workflow</button></div><p class="muted" id="status" role="status" style="margin-top:10px"></p></section>
+<section class="panel"><h2>Saved workflows</h2><div id="workflows"><p class="muted">Loading workflows…</p></div></section>
+</div>
+<section class="panel"><div class="row"><div><h2>Visual workflow builder</h2><p class="muted">Add one trigger first, then optional conditions and preview actions. Reorder steps with the arrows or drag them.</p></div><select id="template" style="max-width:260px"><option value="">Load a template…</option><option value="paid">Paid order preparation</option><option value="delivery">Delivery completed follow-up</option><option value="supplier">Supplier task preparation</option></select></div>
+<div class="builder"><div class="palette"><h2>Step library</h2><p class="muted">Choose a step to add it to the workflow.</p>
+<button data-add="trigger:payment_confirmed">＋ Payment confirmed</button><button data-add="trigger:order_created">＋ Order created</button><button data-add="trigger:delivery_completed">＋ Delivery completed</button><button data-add="trigger:manual_test">＋ Manual test trigger</button>
+<button data-add="condition:order_is_paid">＋ Order is paid</button><button data-add="condition:amount_at_least">＋ Amount threshold</button><button data-add="condition:product_matches">＋ Product contains</button><button data-add="condition:always">＋ Always continue</button>
+<button data-add="action:admin_notification_preview">＋ Admin notification preview</button><button data-add="action:delivery_task_preview">＋ Delivery task preview</button><button data-add="action:supplier_task_preview">＋ Supplier task preview</button><button data-add="action:customer_message_preview">＋ Customer message preview</button></div>
+<div><div id="canvas" aria-label="Workflow steps"><p class="muted">Start by adding a trigger from the step library.</p></div><div class="toolbar"><button class="secondary" id="simulateBtn">Run simulation</button><button class="secondary" id="historyBtn">View run history</button></div></div></div></section>
+<section class="panel"><h2>Simulation result & execution history</h2><div id="log" aria-live="polite">No simulation has been run yet.</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let steps=[],workflowId=null,workflows=[];
+const labels={payment_confirmed:"Payment confirmed",order_created:"Order created",delivery_completed:"Delivery completed",manual_test:"Manual test",order_is_paid:"Order is paid",amount_at_least:"Order amount threshold",product_matches:"Product name contains",always:"Always continue",admin_notification_preview:"Admin notification preview",delivery_task_preview:"Delivery task preview",supplier_task_preview:"Supplier task preview",customer_message_preview:"Customer message preview"};
+const typeName={trigger:"TRIGGER",condition:"CONDITION",action:"ACTION"};
+function say(message){$("status").textContent=message}
+function render(){
+ const canvas=$("canvas");
+ if(!steps.length){canvas.innerHTML='<p class="muted">No steps yet. Add a trigger from the step library.</p>';return}
+ canvas.innerHTML=steps.map((s,i)=>'<article class="step '+s.type+'" draggable="true" data-index="'+i+'"><div class="row"><div><small>'+typeName[s.type]+' · STEP '+(i+1)+'</small><h3 style="margin:6px 0">'+labels[s.kind]+'</h3></div><div class="step-controls"><button data-up="'+i+'" aria-label="Move up">↑</button><button data-down="'+i+'" aria-label="Move down">↓</button><button data-remove="'+i+'">Remove</button></div></div>'+(s.type==="condition"&&s.kind!=="always"?'<label class="muted">'+(s.kind==="amount_at_least"?"Minimum amount (GHS)": "Product text")+'</label><input data-value="'+i+'" value="'+(s.value||"")+'" placeholder="'+(s.kind==="amount_at_least"?"100":"Netflix")+'">': '')+'</article>').join("");
+ canvas.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>move(+b.dataset.up,-1));
+ canvas.querySelectorAll("[data-down]").forEach(b=>b.onclick=()=>move(+b.dataset.down,1));
+ canvas.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{steps.splice(+b.dataset.remove,1);render()});
+ canvas.querySelectorAll("[data-value]").forEach(input=>input.oninput=()=>steps[+input.dataset.value].value=input.value);
+ canvas.querySelectorAll(".step").forEach(card=>{
+  card.ondragstart=e=>{e.dataTransfer.setData("text/plain",card.dataset.index)};
+  card.ondragover=e=>e.preventDefault();
+  card.ondrop=e=>{e.preventDefault();const from=+e.dataTransfer.getData("text/plain"),to=+card.dataset.index;if(Number.isInteger(from)&&from!==to){const item=steps.splice(from,1)[0];steps.splice(to,0,item);render()}};
+ });
+}
+function move(i,delta){const j=i+delta;if(j<0||j>=steps.length)return;[steps[i],steps[j]]=[steps[j],steps[i]];render()}
+function addStep(type,kind){
+ if(type==="trigger"&&steps.some(s=>s.type==="trigger")){say("A workflow can have only one trigger.");return}
+ if(type==="trigger"&&steps.length){say("The trigger must be the first step.");return}
+ if(type!=="trigger"&&!steps.length){say("Add a trigger first.");return}
+ steps.push({id:"step-"+Date.now()+"-"+Math.random().toString(16).slice(2,6),type,kind,label:labels[kind],value:""});render();say("Step added.");
+}
+document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const [type,kind]=b.dataset.add.split(":");addStep(type,kind)});
+function template(kind){
+ workflowId=null;$("name").value=kind==="paid"?"Paid order preparation":kind==="delivery"?"Delivery completed follow-up":"Supplier task preparation";
+ $("description").value="A safe workflow draft for review and simulation.";
+ steps=kind==="paid"?[{id:"t1",type:"trigger",kind:"payment_confirmed",label:labels.payment_confirmed,value:""},{id:"c1",type:"condition",kind:"order_is_paid",label:labels.order_is_paid,value:""},{id:"a1",type:"action",kind:"delivery_task_preview",label:labels.delivery_task_preview,value:""},{id:"a2",type:"action",kind:"admin_notification_preview",label:labels.admin_notification_preview,value:""}]:
+ kind==="delivery"?[{id:"t1",type:"trigger",kind:"delivery_completed",label:labels.delivery_completed,value:""},{id:"a1",type:"action",kind:"customer_message_preview",label:labels.customer_message_preview,value:""}]:
+ [{id:"t1",type:"trigger",kind:"payment_confirmed",label:labels.payment_confirmed,value:""},{id:"c1",type:"condition",kind:"order_is_paid",label:labels.order_is_paid,value:""},{id:"a1",type:"action",kind:"supplier_task_preview",label:labels.supplier_task_preview,value:""}];
+ render();say("Template loaded. Save it to keep this workflow.");
+}
+$("template").onchange=()=>{if($("template").value)template($("template").value);$("template").value=""};
+function reset(){workflowId=null;steps=[];$("name").value="";$("description").value="";$("log").textContent="No simulation has been run yet.";render();say("New workflow ready.")}
+$("newBtn").onclick=reset;
+async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Request failed.");return data}
+async function loadWorkflows(){
+ try{const data=await api("/api/automation/admin/workflows");workflows=data.workflows||[];$("workflows").innerHTML=workflows.length?workflows.map(w=>'<div class="workflow"><div class="row"><strong>'+escapeHtml(w.name)+'</strong><span class="pill">'+w.status+'</span></div><p class="muted">'+escapeHtml(w.description||"No description")+' · '+w.run_count+' simulations</p><div class="toolbar"><button class="secondary" data-edit="'+w.id+'">Open</button><button class="secondary" data-pause="'+w.id+'">'+(w.status==="PAUSED"?"Mark draft":"Pause")+'</button><button class="secondary" data-delete="'+w.id+'">Delete</button></div></div>').join(""):'<p class="muted">No saved workflows yet.</p>';
+ $("workflows").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openWorkflow(+b.dataset.edit));
+ $("workflows").querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>changeStatus(+b.dataset.pause));
+ $("workflows").querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteWorkflow(+b.dataset.delete));
+ }catch(e){$("workflows").textContent=e.message}
+}
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function openWorkflow(id){try{const w=workflows.find(x=>Number(x.id)===id);if(!w)return;workflowId=id;$("name").value=w.name;$("description").value=w.description||"";steps=(w.steps||[]).map(s=>({...s}));render();say("Workflow loaded. Edit and save when ready.");}catch(e){say(e.message)}}
+async function saveWorkflow(){
+ try{if(!steps.length||steps[0].type!=="trigger")throw new Error("Add a trigger as the first step.");const body={name:$("name").value,description:$("description").value,steps,status:"DRAFT"};
+ const data=workflowId?await api("/api/automation/admin/workflows/"+workflowId,{method:"PUT",body:JSON.stringify(body)}):await api("/api/automation/admin/workflows",{method:"POST",body:JSON.stringify(body)});
+ workflowId=data.workflow.id;say("Workflow saved as a draft.");await loadWorkflows();
+ }catch(e){say(e.message)}
+}
+$("saveBtn").onclick=saveWorkflow;
+async function changeStatus(id){try{const w=workflows.find(x=>Number(x.id)===id);if(!w)return;await api("/api/automation/admin/workflows/"+id,{method:"PUT",body:JSON.stringify({name:w.name,description:w.description,steps:w.steps,status:w.status==="PAUSED"?"DRAFT":"PAUSED"})});say("Workflow status updated. Live automation remains disabled.");await loadWorkflows()}catch(e){say(e.message)}}
+async function deleteWorkflow(id){if(!confirm("Delete this workflow and its simulation history?"))return;try{await api("/api/automation/admin/workflows/"+id,{method:"DELETE"});if(workflowId===id)reset();say("Workflow deleted.");await loadWorkflows()}catch(e){say(e.message)}}
+$("simulateBtn").onclick=async()=>{
+ try{if(!workflowId)await saveWorkflow();if(!workflowId) return;
+ const data=await api("/api/automation/admin/workflows/"+workflowId+"/simulate",{method:"POST",body:JSON.stringify({paymentStatus:"PAID",amount:100,product:"Netflix"})});
+ $("log").textContent="SIMULATION "+data.outcome+" · "+data.run.id+"\nSample context: "+JSON.stringify(data.context)+"\n\n"+data.log.map((x,i)=>(i+1)+". "+x.step+" — "+x.result+"\n   "+x.detail).join("\n")+"\n\n"+data.safety;
+ say("Simulation completed and recorded.");
+ }catch(e){say(e.message)}
+};
+$("historyBtn").onclick=async()=>{try{if(!workflowId)throw new Error("Open or save a workflow first.");const d=await api("/api/automation/admin/workflows/"+workflowId+"/runs");$("log").textContent=d.runs.length?d.runs.map(r=>"Run "+r.id+" · "+r.outcome+" · "+new Date(r.created_at).toLocaleString()+"\n"+JSON.stringify(r.execution_log,null,2)).join("\n\n"):"No simulations recorded yet."}catch(e){say(e.message)}};
+loadWorkflows();render();
+</script></body></html>

@@ -538,6 +538,34 @@ async function initializeDatabase() {
     );
   `);
 
+
+  // Visual Automation Studio: saved workflow definitions and simulation audit history.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS automation_workflows (
+      id BIGSERIAL PRIMARY KEY,
+      name VARCHAR(120) NOT NULL,
+      description VARCHAR(500) NOT NULL DEFAULT '',
+      status VARCHAR(16) NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PAUSED')),
+      steps JSONB NOT NULL DEFAULT '[]'::jsonb,
+      created_by VARCHAR(100) NOT NULL DEFAULT 'Admin',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS automation_workflows_updated_idx
+      ON automation_workflows(updated_at DESC);
+    CREATE TABLE IF NOT EXISTS automation_workflow_runs (
+      id BIGSERIAL PRIMARY KEY,
+      workflow_id BIGINT NOT NULL REFERENCES automation_workflows(id) ON DELETE CASCADE,
+      run_mode VARCHAR(20) NOT NULL DEFAULT 'SIMULATION' CHECK (run_mode = 'SIMULATION'),
+      outcome VARCHAR(20) NOT NULL DEFAULT 'COMPLETED' CHECK (outcome IN ('COMPLETED','BLOCKED')),
+      input_context JSONB NOT NULL DEFAULT '{}'::jsonb,
+      execution_log JSONB NOT NULL DEFAULT '[]'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS automation_workflow_runs_created_idx
+      ON automation_workflow_runs(workflow_id, created_at DESC);
+  `);
+
   console.log("BHADEX PLUGS database initialized.");
 }
 

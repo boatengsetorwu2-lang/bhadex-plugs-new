@@ -197,16 +197,50 @@ module.exports = function createOperationsRouter({ pool, requireCustomer, requir
     }catch(error){console.error("Customer vault error:",error.message);res.status(500).json({error:"Unable to load your digital vault."});}
   });
 
-  // Deterministic assistant: answers only from approved help text and the signed-in customer's own order.
+  // Catalogue-aware support assistant. It uses approved store data and the signed-in customer's own orders.
   router.post("/customer/assistant", requireCustomer, async (req,res) => {
     try {
       const message=clean(req.body?.message,500);
       if(message.length<2)return res.status(400).json({error:"Please enter a question."});
       const lower=message.toLowerCase();
-      let answer="I can help with order status, delivery, payment, subscription expiry, receipts and account questions. For anything else, I can help you contact the support team.";
-      let source="help";
       const refMatch=message.match(/(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{6,100}/);
-      if(/order|track|delivery|reference/.test(lower)){
+      let answer="I can explain products, packages, prices, availability, payments, delivery, renewals, receipts and account help. Try asking about a product such as Netflix or Spotify.";
+      let source="help";
+
+      // Product information is always read from the active catalogue, never guessed.
+      const catalogue=await pool.query(`SELECT name,category,description,benefits,prices,availability
+        FROM store_products WHERE active=TRUE ORDER BY sort_order,name`);
+      const products=catalogue.rows.map(p=>({
+        ...p,
+        benefits:Array.isArray(p.benefits)?p.benefits:(typeof p.benefits==="string"?(()=>{try{return JSON.parse(p.benefits)}catch{return []}})():[]),
+        prices:Array.isArray(p.prices)?p.prices:(typeof p.prices==="string"?(()=>{try{return JSON.parse(p.prices)}catch{return []}})():[])
+      }));
+      const matched=products.filter(p=>{
+        const n=String(p.name||"").toLowerCase();
+        return lower.includes(n) || n.split(/\s+/).some(word=>word.length>3 && lower.includes(word));
+      });
+      const compareIntent=/compare|difference|versus|\bvs\b|which is better/.test(lower);
+      const transactionalIntent=/order|track|delivery|reference|payment|paid|paystack|receipt|expire|expiry|renew|refund|account|password|login|gift card|activation|redeem/.test(lower);
+      const productIntent=/product|premium|subscription|package|plan|features|benefits|cost|price|how much|tell me about|tell me more|what is|\bnetflix\b|\bspotify\b|\bcanva\b/.test(lower);
+
+      if(!transactionalIntent && compareIntent && matched.length>=2){
+        answer="Here is a comparison based on the current BHADEX PLUGS catalogue:\n\n"+matched.slice(0,4).map(p=>{
+          const prices=p.prices.map((v,i)=>`${["1 Month","3 Months","1 Year"][i]||"Package "+(i+1)}: GH₵${Number(v).toFixed(2)}`).join(" · ");
+          return `${p.name} (${p.category})\n${p.description||"No further description is currently listed."}\nPrices: ${prices||"Not currently listed"}`;
+        }).join("\n\n");
+        answer+="\n\nYou can view the available options in the Marketplace.";
+        source="catalogue";
+      } else if(!transactionalIntent && matched.length && productIntent){
+        const p=matched.sort((a,b)=>String(b.name).length-String(a.name).length)[0];
+        const prices=p.prices.map((v,i)=>`${["1 Month","3 Months","1 Year"][i]||"Package "+(i+1)} — GH₵${Number(v).toFixed(2)}`).join("\n");
+        const benefits=p.benefits.map(x=>typeof x==="string"?x:(x?.title||x?.name||"")).filter(Boolean);
+        answer=`${p.name} is listed in the ${p.category} category at BHADEX PLUGS.\n\n${p.description||"A detailed product description has not yet been added to the catalogue."}`;
+        if(benefits.length)answer+="\n\nCatalogue benefits:\n• "+benefits.join("\n• ");
+        answer+="\n\nAvailable packages and prices:\n"+(prices||"Prices have not yet been added. Please contact support for current pricing.");
+        answer+="\n\nAvailability: "+(String(p.availability||"").toUpperCase()==="AVAILABLE"?"Currently marked available in the store.":"Please check the Marketplace for the latest availability.");
+        answer+="\n\nView the product and place an order at the BHADEX PLUGS Marketplace.";
+        source="catalogue";
+      } else if(/order|track|delivery|reference/.test(lower)){
         if(refMatch){
           const r=await pool.query(`SELECT reference,product,package,status,fulfillment_status,created_at,delivered_at
             FROM orders WHERE reference=$1 AND LOWER(customer_email)=LOWER((SELECT email FROM customers WHERE id=$2)) LIMIT 1`,
@@ -214,18 +248,31 @@ module.exports = function createOperationsRouter({ pool, requireCustomer, requir
           if(r.rowCount){const o=r.rows[0];answer=`Order ${o.reference}: ${o.product} — ${o.package}. Payment: ${o.status}. Delivery: ${o.fulfillment_status}. ${o.delivered_at?"Delivery is recorded as completed on "+new Date(o.delivered_at).toLocaleDateString("en-GB")+".":"Delivery has not yet been recorded as completed."}`;source="your-order";}
           else answer="I couldn't find that reference in your account. Please check it in My Digital Vault or contact support.";
         }else answer="Open My Digital Vault to see your order references and current delivery status. You can enter a reference here if you want me to look up one of your own orders.";
+        source="your-order";
       } else if(/payment|paid|paystack|receipt/.test(lower)){
         answer="Your payment record and receipt are available in My Digital Vault. A successful payment does not mean the subscription has been delivered; check the separate delivery status.";
+        source="help";
       } else if(/expire|expiry|renew/.test(lower)){
         answer="Your account shows an estimated expiry based on the recorded delivery date and package duration. Please confirm the exact access period with the subscription provider before renewing.";
+        source="help";
       } else if(/refund/.test(lower)){
         answer="Refund requests are reviewed by the BHADEX PLUGS support team. Open Support in your account and submit your order reference and reason.";
+        source="help";
       } else if(/account|password|login/.test(lower)){
         answer="Use the account sign-in and password recovery options. Never share your password or one-time verification code with anyone, including support.";
+        source="help";
       } else if(/gift card|activation|redeem/.test(lower)){
         answer="Gift-card activation instructions depend on the brand and country. Check the product-specific instructions supplied with your purchase, and contact support if they are missing.";
+        source="help";
+      } else if(matched.length){
+        const p=matched[0];
+        answer=`${p.name} is available in our catalogue. Ask me about its packages, prices, features or availability, and I can explain the information currently listed.`;
+        source="catalogue";
+      } else if(productIntent){
+        answer="I couldn't find that product in the active BHADEX PLUGS catalogue. Please check the Marketplace or contact support so the team can confirm whether it is offered.";
+        source="catalogue";
       }
-      res.json({answer,source,humanSupportAvailable:true});
+      res.json({answer,source,humanSupportAvailable:true,aiPowered:false,notice:"Catalogue-aware assistant preview. A live AI model can be connected later for more flexible conversations."});
     }catch(error){console.error("Customer assistant error:",error.message);res.status(500).json({error:"The assistant is temporarily unavailable."});}
   });
 

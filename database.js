@@ -469,6 +469,46 @@ async function initializeDatabase() {
       ON business_expenses(expense_date DESC, id DESC);
   `);
 
+
+  // Supplier operations and order-level financial records. Additive migrations only.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS supplier_accounts (
+      id BIGSERIAL PRIMARY KEY,
+      name VARCHAR(120) NOT NULL UNIQUE,
+      website TEXT,
+      contact_email VARCHAR(255),
+      status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','INACTIVE')),
+      integration_type VARCHAR(20) NOT NULL DEFAULT 'MANUAL' CHECK(integration_type IN ('MANUAL','API')),
+      notes VARCHAR(1000) NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS supplier_products (
+      id BIGSERIAL PRIMARY KEY,
+      supplier_id BIGINT NOT NULL REFERENCES supplier_accounts(id) ON DELETE CASCADE,
+      product_name VARCHAR(100) NOT NULL,
+      package_name VARCHAR(30) NOT NULL,
+      unit_cost NUMERIC(12,2) NOT NULL CHECK(unit_cost > 0),
+      currency VARCHAR(3) NOT NULL DEFAULT 'GHS',
+      available BOOLEAN NOT NULL DEFAULT TRUE,
+      priority INTEGER NOT NULL DEFAULT 0 CHECK(priority BETWEEN 0 AND 100),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(supplier_id,product_name,package_name)
+    );
+    CREATE INDEX IF NOT EXISTS supplier_products_match_idx
+      ON supplier_products(product_name,package_name,available,priority DESC);
+    CREATE TABLE IF NOT EXISTS order_financials (
+      order_reference VARCHAR(100) PRIMARY KEY REFERENCES orders(reference) ON DELETE CASCADE,
+      supplier_cost NUMERIC(12,2) CHECK(supplier_cost IS NULL OR supplier_cost >= 0),
+      payment_fee NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK(payment_fee >= 0),
+      refund_amount NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK(refund_amount >= 0),
+      currency VARCHAR(3) NOT NULL DEFAULT 'GHS',
+      note VARCHAR(500) NOT NULL DEFAULT '',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
   // Owner-managed monthly sales targets for the Business Command Centre.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS business_goals (

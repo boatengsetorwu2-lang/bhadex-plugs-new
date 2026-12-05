@@ -220,16 +220,17 @@ module.exports = function createOperationsRouter({ pool, requireCustomer, requir
         return lower.includes(n) || n.split(/\s+/).some(word=>word.length>3 && lower.includes(word));
       });
       const compareIntent=/compare|difference|versus|\bvs\b|which is better/.test(lower);
+      const transactionalIntent=/order|track|delivery|reference|payment|paid|paystack|receipt|expire|expiry|renew|refund|account|password|login|gift card|activation|redeem/.test(lower);
       const productIntent=/product|premium|subscription|package|plan|features|benefits|cost|price|how much|tell me about|tell me more|what is|\bnetflix\b|\bspotify\b|\bcanva\b/.test(lower);
 
-      if(compareIntent && matched.length>=2){
+      if(!transactionalIntent && compareIntent && matched.length>=2){
         answer="Here is a comparison based on the current BHADEX PLUGS catalogue:\n\n"+matched.slice(0,4).map(p=>{
           const prices=p.prices.map((v,i)=>`${["1 Month","3 Months","1 Year"][i]||"Package "+(i+1)}: GH₵${Number(v).toFixed(2)}`).join(" · ");
           return `${p.name} (${p.category})\n${p.description||"No further description is currently listed."}\nPrices: ${prices||"Not currently listed"}`;
         }).join("\n\n");
         answer+="\n\nYou can view the available options in the Marketplace.";
         source="catalogue";
-      } else if(matched.length && productIntent){
+      } else if(!transactionalIntent && matched.length && productIntent){
         const p=matched.sort((a,b)=>String(b.name).length-String(a.name).length)[0];
         const prices=p.prices.map((v,i)=>`${["1 Month","3 Months","1 Year"][i]||"Package "+(i+1)} — GH₵${Number(v).toFixed(2)}`).join("\n");
         const benefits=p.benefits.map(x=>typeof x==="string"?x:(x?.title||x?.name||"")).filter(Boolean);

@@ -203,7 +203,7 @@ module.exports = function createOperationsRouter({ pool, requireCustomer, requir
       const message=clean(req.body?.message,500);
       if(message.length<2)return res.status(400).json({error:"Please enter a question."});
       const lower=message.toLowerCase();
-      const refMatch=message.match(/(?=[A-Za-z0-9_-]*\\d)[A-Za-z0-9_-]{6,100}/);
+      const refMatch=message.match(/(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{6,100}/);
       let answer="I can explain products, packages, prices, availability, payments, delivery, renewals, receipts and account help. Try asking about a product such as Netflix or Spotify.";
       let source="help";
 
@@ -217,27 +217,27 @@ module.exports = function createOperationsRouter({ pool, requireCustomer, requir
       }));
       const matched=products.filter(p=>{
         const n=String(p.name||"").toLowerCase();
-        return lower.includes(n) || n.split(/\\s+/).some(word=>word.length>3 && lower.includes(word));
+        return lower.includes(n) || n.split(/\s+/).some(word=>word.length>3 && lower.includes(word));
       });
-      const compareIntent=/compare|difference|versus|\\bvs\\b|which is better/.test(lower);
-      const productIntent=/product|premium|subscription|package|plan|features|benefits|cost|price|how much|tell me about|tell me more|what is|\\bnetflix\\b|\\bspotify\\b|\\bcanva\\b/.test(lower);
+      const compareIntent=/compare|difference|versus|\bvs\b|which is better/.test(lower);
+      const productIntent=/product|premium|subscription|package|plan|features|benefits|cost|price|how much|tell me about|tell me more|what is|\bnetflix\b|\bspotify\b|\bcanva\b/.test(lower);
 
       if(compareIntent && matched.length>=2){
-        answer="Here is a comparison based on the current BHADEX PLUGS catalogue:\\n\\n"+matched.slice(0,4).map(p=>{
+        answer="Here is a comparison based on the current BHADEX PLUGS catalogue:\n\n"+matched.slice(0,4).map(p=>{
           const prices=p.prices.map((v,i)=>`${["1 Month","3 Months","1 Year"][i]||"Package "+(i+1)}: GH₵${Number(v).toFixed(2)}`).join(" · ");
-          return `${p.name} (${p.category})\\n${p.description||"No further description is currently listed."}\\nPrices: ${prices||"Not currently listed"}`;
-        }).join("\\n\\n");
-        answer+="\\n\\nYou can view the available options in the Marketplace.";
+          return `${p.name} (${p.category})\n${p.description||"No further description is currently listed."}\nPrices: ${prices||"Not currently listed"}`;
+        }).join("\n\n");
+        answer+="\n\nYou can view the available options in the Marketplace.";
         source="catalogue";
       } else if(matched.length && productIntent){
         const p=matched.sort((a,b)=>String(b.name).length-String(a.name).length)[0];
-        const prices=p.prices.map((v,i)=>`${["1 Month","3 Months","1 Year"][i]||"Package "+(i+1)} — GH₵${Number(v).toFixed(2)}`).join("\\n");
+        const prices=p.prices.map((v,i)=>`${["1 Month","3 Months","1 Year"][i]||"Package "+(i+1)} — GH₵${Number(v).toFixed(2)}`).join("\n");
         const benefits=p.benefits.map(x=>typeof x==="string"?x:(x?.title||x?.name||"")).filter(Boolean);
-        answer=`${p.name} is listed in the ${p.category} category at BHADEX PLUGS.\\n\\n${p.description||"A detailed product description has not yet been added to the catalogue."}`;
-        if(benefits.length)answer+="\\n\\nCatalogue benefits:\\n• "+benefits.join("\\n• ");
-        answer+="\\n\\nAvailable packages and prices:\\n"+(prices||"Prices have not yet been added. Please contact support for current pricing.");
-        answer+="\\n\\nAvailability: "+(String(p.availability||"").toUpperCase()==="AVAILABLE"?"Currently marked available in the store.":"Please check the Marketplace for the latest availability.");
-        answer+="\\n\\nView the product and place an order at the BHADEX PLUGS Marketplace.";
+        answer=`${p.name} is listed in the ${p.category} category at BHADEX PLUGS.\n\n${p.description||"A detailed product description has not yet been added to the catalogue."}`;
+        if(benefits.length)answer+="\n\nCatalogue benefits:\n• "+benefits.join("\n• ");
+        answer+="\n\nAvailable packages and prices:\n"+(prices||"Prices have not yet been added. Please contact support for current pricing.");
+        answer+="\n\nAvailability: "+(String(p.availability||"").toUpperCase()==="AVAILABLE"?"Currently marked available in the store.":"Please check the Marketplace for the latest availability.");
+        answer+="\n\nView the product and place an order at the BHADEX PLUGS Marketplace.";
         source="catalogue";
       } else if(/order|track|delivery|reference/.test(lower)){
         if(refMatch){

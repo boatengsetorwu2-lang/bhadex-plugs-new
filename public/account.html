@@ -665,7 +665,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   <section class="dashboard-card" id="notifications">
     <div class="notification-heading">
       <div><h2>Notifications</h2><p class="muted">Updates about your orders and account.</p></div>
-      <div class="notification-actions"><button type="button" class="secondary-button" id="enableDeviceNotifications">Enable device alerts</button><button type="button" class="secondary-button" id="markAllNotificationsRead">Mark all as read</button></div>
+      <div class="notification-actions"><button type="button" class="secondary-button" id="enableDeviceNotifications">Enable device alerts</button><button type="button" class="secondary-button" id="refreshCustomerNotifications">Refresh updates</button><button type="button" class="secondary-button" id="markAllNotificationsRead">Mark all as read</button></div>
     </div>
     <p id="notificationsMessage" class="muted" role="status">Loading notifications...</p>
     <div id="notificationsList" aria-live="polite"></div>
@@ -1306,6 +1306,7 @@ async function loadNotifications() {
     });
   } catch(error) { if (message) message.textContent = error.message; }
 }
+document.getElementById("refreshCustomerNotifications")?.addEventListener("click", async event => { const button=event.currentTarget; button.disabled=true; try { await loadNotifications(); } finally { button.disabled=false; } });
 document.getElementById("markAllNotificationsRead")?.addEventListener("click", async event => {
   const button = event.currentTarget; button.disabled = true;
   try { await apiRequest("/api/features/customer/notifications/read-all",{method:"PATCH"}); await loadNotifications(); }
@@ -1391,7 +1392,23 @@ function printOrderReceipt(order) {
   const paid = String(order.status || "").toUpperCase() === "PAID";
   receiptWindow.document.open();
   receiptWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Order receipt ${safe(order.reference)}</title>
-    <style>body{font-family:Arial,sans-serif;color:#171717;margin:0;padding:36px;background:#f4f4f5}.receipt{max-width:680px;margin:auto;background:#fff;padding:38px;border:1px solid #ddd;border-radius:12px}.brand{font-size:24px;font-weight:900;letter-spacing:1px}.brand span{color:#e21d38}.muted{color:#666}.line{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid #eee}.total{font-size:21px;font-weight:800}.stamp{display:inline-block;padding:7px 12px;border:1px solid ${paid ? "#16834a" : "#b7791f"};color:${paid ? "#16834a" : "#946200"};border-radius:20px;font-weight:700}.actions{margin-top:25px}.actions button{padding:12px 18px;background:#e21d38;color:white;border:0;border-radius:8px;font-weight:700;cursor:pointer}.fine{margin-top:30px;padding-top:15px;border-top:1px solid #eee;font-size:12px;color:#777}@media print{body{background:white;padding:0}.receipt{border:0;border-radius:0;padding:10px}.actions{display:none}}</style></head><body><main class="receipt">
+    <style>body{font-family:Arial,sans-serif;color:#171717;margin:0;padding:36px;background:#f4f4f5}.receipt{max-width:680px;margin:auto;background:#fff;padding:38px;border:1px solid #ddd;border-radius:12px}.brand{font-size:24px;font-weight:900;letter-spacing:1px}.brand span{color:#e21d38}.muted{color:#666}.line{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid #eee}.total{font-size:21px;font-weight:800}.stamp{display:inline-block;padding:7px 12px;border:1px solid ${paid ? "#16834a" : "#b7791f"};color:${paid ? "#16834a" : "#946200"};border-radius:20px;font-weight:700}.actions{margin-top:25px}.actions button{padding:12px 18px;background:#e21d38;color:white;border:0;border-radius:8px;font-weight:700;cursor:pointer}.fine{margin-top:30px;padding-top:15px;border-top:1px solid #eee;font-size:12px;color:#777}@media print{body{background:white;padding:0}.receipt{border:0;border-radius:0;padding:10px}.actions{display:none}}
+/* CUSTOMER CENTRE — notification, order and subscription clarity */
+.notification-actions{display:flex;gap:8px;flex-wrap:wrap}
+.notification-actions button{min-height:40px}
+#notificationsList{display:grid;gap:10px;margin-top:12px}
+#notificationsList .notification-item{margin:0;padding:16px;border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border-color:rgba(255,255,255,.12)}
+#notificationsList .notification-item.unread{border-color:rgba(255,38,61,.55);box-shadow:inset 3px 0 0 #ff263d}
+#notificationsList .notification-copy strong{font-size:14px;color:#fff}
+#notificationsList .notification-copy p{font-size:13px;line-height:1.65}
+#notificationsList .notification-copy small{display:block;margin-top:5px;color:#aaa}
+#notificationsList .notification-item button{min-height:38px;padding:8px 12px;border-radius:9px;border-color:rgba(255,255,255,.2)}
+#ordersList .order,#invoiceList .invoice-row{border-color:rgba(255,255,255,.13);padding:18px 0}
+#subscriptionExpiryList .notification-item{margin:10px 0;border-radius:14px;background:rgba(255,255,255,.035)}
+.account-disclosure>summary{cursor:pointer}
+@media(max-width:600px){.notification-actions{width:100%}.notification-actions button{flex:1 1 100%}#notificationsList .notification-item{align-items:flex-start;flex-wrap:wrap}}
+
+</style></head><body><main class="receipt">
     <div class="brand">BHADEX <span>PLUGS</span></div><p class="muted">DIGITAL ACCESS, ELEVATED</p><h1>Order receipt</h1><p class="stamp">${paid ? "PAYMENT PAID" : "PAYMENT " + safe(order.status || "UNKNOWN")}</p>
     <div class="line"><span>Receipt reference</span><strong>${safe(order.reference)}</strong></div>
     <div class="line"><span>Customer</span><strong>${safe(customerName)}</strong></div>

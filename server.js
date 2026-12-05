@@ -15,6 +15,7 @@ const webPush = require("web-push");
 const { pool, initializeDatabase } = require("./database");
 const createFeatureRouter = require("./features");
 const createOperationsRouter = require("./operations");
+const createAutomationRouter = require("./automation");
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -833,6 +834,7 @@ app.use("/api/features", createFeatureRouter({
 
 // Supplier, routing preview, profit intelligence and customer vault APIs.
 app.use("/api/operations", createOperationsRouter({ pool, requireCustomer, requireAdmin }));
+app.use("/api/automation", createAutomationRouter({ pool, requireAdmin }));
 
 // CREATE CUSTOMER SESSION
 function createCustomerSession(req, res, customer) {

@@ -4,7 +4,7 @@ module.exports = function createOperationsRouter({ pool, requireCustomer, requir
   const router = express.Router();
   const clean = (v, n = 200) => String(v ?? "").trim().slice(0, n);
   const packages = ["1 Month", "3 Months", "1 Year"];
-  const currencies = ["GHS", "USD"];
+  const currencies = ["GHS"];
 
   router.get("/admin/overview", requireAdmin, async (req, res) => {
     try {
@@ -205,7 +205,7 @@ module.exports = function createOperationsRouter({ pool, requireCustomer, requir
       const lower=message.toLowerCase();
       let answer="I can help with order status, delivery, payment, subscription expiry, receipts and account questions. For anything else, I can help you contact the support team.";
       let source="help";
-      const refMatch=message.match(/[A-Za-z0-9_-]{6,100}/);
+      const refMatch=message.match(/(?=[A-Za-z0-9_-]*\\d)[A-Za-z0-9_-]{6,100}/);
       if(/order|track|delivery|reference/.test(lower)){
         if(refMatch){
           const r=await pool.query(`SELECT reference,product,package,status,fulfillment_status,created_at,delivered_at

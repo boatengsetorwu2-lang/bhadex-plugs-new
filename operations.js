@@ -205,7 +205,7 @@ module.exports = function createOperationsRouter({ pool, requireCustomer, requir
       const lower=message.toLowerCase();
       let answer="I can help with order status, delivery, payment, subscription expiry, receipts and account questions. For anything else, I can help you contact the support team.";
       let source="help";
-      const refMatch=message.match(/(?=[A-Za-z0-9_-]*\\d)[A-Za-z0-9_-]{6,100}/);
+      const refMatch=message.match(/(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{6,100}/);
       if(/order|track|delivery|reference/.test(lower)){
         if(refMatch){
           const r=await pool.query(`SELECT reference,product,package,status,fulfillment_status,created_at,delivered_at

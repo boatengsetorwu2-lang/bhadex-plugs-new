@@ -394,7 +394,7 @@ async function savePaidOrder(payment, metadata) {
   );
 
   if (insertedOrder.rowCount > 0) {
-    sendAdminOrderPush({ reference, product, packageName }).catch(error => {
+    sendAdminOrderPush({ reference, product, packageName, customerEmail: email }).catch(error => {
       console.error("Admin push notification error:", error.message);
     });
   }
@@ -754,10 +754,12 @@ async function sendAdminOrderPush(order) {
   let failed = 0;
   let expired = 0;
   const failures = [];
-  // Only the product name is sent to the device; customer and order details stay private.
+  // Send only the customer email and product needed for the admin order alert.
   const product = String(order?.product || "New order").replace(/[\r\n\u0000-\u001f]/g, " ").trim().slice(0, 80) || "New order";
+  const customerEmail = String(order?.customerEmail || "").replace(/[\r\n\u0000-\u001f]/g, " ").trim().slice(0, 120);
   const payload = JSON.stringify({
     product,
+    customerEmail,
     url: "/admin-app/"
   });
   await Promise.all(result.rows.map(async row => {

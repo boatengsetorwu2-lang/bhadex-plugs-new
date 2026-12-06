@@ -24,9 +24,10 @@ self.addEventListener("push", event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (_) {}
   const product = String(data.product || "New order").replace(/[\r\n\u0000-\u001f]/g, " ").trim().slice(0, 80) || "New order";
-  const title = "BHADEX ADMIN";
+  const customerEmail = String(data.customerEmail || "").replace(/[\r\n\u0000-\u001f]/g, " ").trim().slice(0, 120);
+  const title = "New paid order";
   const options = {
-    body: product,
+    body: customerEmail ? product + " — " + customerEmail : product,
     icon: "/icons/bhadex-admin-192.png",
     badge: "/icons/bhadex-admin-192.png",
     tag: "bhadex-admin-new-order",

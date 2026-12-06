@@ -733,11 +733,27 @@ if (adminPushConfigured()) {
   webPush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
 }
 
+function safePushFailureReason(error) {
+  const raw = error?.body;
+  let parsed = raw;
+  if (typeof raw === "string") {
+    try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
+  }
+  const reason = parsed && typeof parsed === "object"
+    ? (parsed.reason || parsed.message || parsed.error || parsed.code)
+    : null;
+  return String(reason || "The push service rejected the notification.")
+    .replace(/[\r\n\u0000-\u001f]/g, " ")
+    .slice(0, 180);
+}
+
 async function sendAdminOrderPush(order) {
-  if (!adminPushConfigured()) return { subscriptions: 0, sent: 0, failed: 0 };
+  if (!adminPushConfigured()) return { subscriptions: 0, sent: 0, failed: 0, expired: 0, failures: [] };
   const result = await pool.query("SELECT id, subscription FROM admin_push_subscriptions");
   let sent = 0;
   let failed = 0;
+  let expired = 0;
+  const failures = [];
   // Only the product name is sent to the device; customer and order details stay private.
   const product = String(order?.product || "New order").replace(/[\r\n\u0000-\u001f]/g, " ").trim().slice(0, 80) || "New order";
   const payload = JSON.stringify({
@@ -750,14 +766,21 @@ async function sendAdminOrderPush(order) {
       sent += 1;
     } catch (error) {
       if (error.statusCode === 404 || error.statusCode === 410) {
+        expired += 1;
         await pool.query("DELETE FROM admin_push_subscriptions WHERE id = $1", [row.id]);
       } else {
         failed += 1;
-        console.error("Admin push delivery failed:", error.statusCode || error.message);
+        const failure = {
+          statusCode: Number(error.statusCode) || null,
+          reason: safePushFailureReason(error)
+        };
+        failures.push(failure);
+        // Do not log subscription endpoints, browser keys, or VAPID credentials.
+        console.error("Admin push delivery failed:", failure.statusCode || error.message, failure.reason);
       }
     }
   }));
-  return { subscriptions: result.rows.length, sent, failed };
+  return { subscriptions: result.rows.length, sent, failed, expired, failures };
 }
 
 app.get("/api/admin/push/public-key", requireAdmin, (req, res) => {
@@ -794,7 +817,16 @@ app.post("/api/admin/push/test", requireAdmin, async (req, res) => {
       return res.status(409).json({ error: "No device subscription is saved. Tap Enable Background Alerts again first." });
     }
     if (result.sent === 0) {
-      return res.status(502).json({ error: "The server found " + result.subscriptions + " subscription(s), but none accepted the test alert. Check the admin service logs." });
+      const firstFailure = result.failures?.[0];
+      const diagnostic = firstFailure
+        ? " Push service response: HTTP " + (firstFailure.statusCode || "unknown") + " — " + firstFailure.reason
+        : result.expired
+          ? " The saved subscription had expired and was removed. Enable Background Alerts again to create a fresh one."
+          : " No push service accepted the notification.";
+      return res.status(502).json({
+        error: "The server found " + result.subscriptions + " subscription(s), but delivered none." + diagnostic,
+        diagnostics: { subscriptions: result.subscriptions, sent: result.sent, failed: result.failed, expired: result.expired }
+      });
     }
     return res.json({ success: true, message: "Test notification sent to " + result.sent + " device(s).", ...result });
   } catch (error) {

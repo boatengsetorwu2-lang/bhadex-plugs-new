@@ -743,7 +743,7 @@ function safePushFailureReason(error) {
     ? (parsed.reason || parsed.message || parsed.error || parsed.code)
     : null;
   return String(reason || "The push service rejected the notification.")
-    .replace(/[\\r\\n\\u0000-\\u001f]/g, " ")
+    .replace(/[\r\n\u0000-\u001f]/g, " ")
     .slice(0, 180);
 }
 
@@ -755,7 +755,7 @@ async function sendAdminOrderPush(order) {
   let expired = 0;
   const failures = [];
   // Only the product name is sent to the device; customer and order details stay private.
-  const product = String(order?.product || "New order").replace(/[\\r\\n\\u0000-\\u001f]/g, " ").trim().slice(0, 80) || "New order";
+  const product = String(order?.product || "New order").replace(/[\r\n\u0000-\u001f]/g, " ").trim().slice(0, 80) || "New order";
   const payload = JSON.stringify({
     product,
     url: "/admin-app/"

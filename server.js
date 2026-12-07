@@ -11,6 +11,25 @@ const PgSession = require("connect-pg-simple")(session);
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const webPush = require("web-push");
+const admin = require("firebase-admin");
+
+// Firebase Admin is enabled only when the service-account JSON is configured
+// in the hosting provider's private environment variables.
+let firebaseAuth = null;
+try {
+  const serviceAccountValue = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (serviceAccountValue) {
+    const serviceAccount = JSON.parse(serviceAccountValue);
+    if (!admin.apps.length) {
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount)
+      });
+    }
+    firebaseAuth = admin.auth();
+  }
+} catch (firebaseSetupError) {
+  console.error("Firebase Admin setup failed:", firebaseSetupError.message);
+}
 
 const { pool, initializeDatabase } = require("./database");
 const createFeatureRouter = require("./features");
@@ -904,6 +923,98 @@ function createCustomerSession(req, res, customer) {
     });
   });
 }
+
+// FIREBASE CUSTOMER SESSION
+// Firebase handles password sign-in and email verification. This endpoint
+// verifies the signed Firebase ID token before linking/creating a Postgres customer.
+app.post("/api/customer/firebase-session", customerLoginLimiter, async (req, res) => {
+  try {
+    if (!firebaseAuth) {
+      return res.status(503).json({ error: "Firebase sign-in is not configured on the server yet." });
+    }
+    const authorization = String(req.headers.authorization || "");
+    const match = authorization.match(/^Bearer (.+)$/i);
+    if (!match) return res.status(401).json({ error: "Please sign in again." });
+
+    const decoded = await firebaseAuth.verifyIdToken(match[1]);
+    const email = String(decoded.email || "").trim().toLowerCase();
+    const firebaseUid = String(decoded.uid || "");
+    const name = String(decoded.name || req.body?.name || "").trim().slice(0, 100);
+    const referralCode = String(req.body?.referralCode || "").trim().toUpperCase();
+
+    if (!decoded.email_verified || !validEmail(email) || !firebaseUid) {
+      return res.status(403).json({ error: "Please verify your email address before continuing." });
+    }
+    if (name.length < 2) {
+      return res.status(400).json({ error: "Please add your name to your Firebase profile and sign in again." });
+    }
+
+    let referringCustomer = null;
+    if (referralCode) {
+      const referralOwner = await pool.query(
+        "SELECT id, email FROM customers WHERE UPPER(referral_code) = $1 LIMIT 1",
+        [referralCode]
+      );
+      if (!referralOwner.rows.length) {
+        return res.status(400).json({ error: "That referral code is not valid. Remove it from the registration page and try again." });
+      }
+      if (String(referralOwner.rows[0].email).toLowerCase() === email) {
+        return res.status(400).json({ error: "You cannot use your own referral code." });
+      }
+      referringCustomer = referralOwner.rows[0];
+    }
+
+    const byUid = await pool.query(
+      "SELECT id, name, email, firebase_uid FROM customers WHERE firebase_uid = $1 LIMIT 1",
+      [firebaseUid]
+    );
+    const byEmail = byUid.rows.length ? byUid : await pool.query(
+      "SELECT id, name, email, firebase_uid FROM customers WHERE LOWER(email) = $1 LIMIT 1",
+      [email]
+    );
+
+    let customer;
+    if (byEmail.rows.length) {
+      customer = byEmail.rows[0];
+      if (customer.firebase_uid && customer.firebase_uid !== firebaseUid) {
+        return res.status(409).json({ error: "This customer record is already linked to another sign-in. Please contact support." });
+      }
+      const updated = await pool.query(
+        `UPDATE customers
+         SET firebase_uid = $1, email_verified = TRUE,
+             email_otp_hash = NULL, email_otp_expires_at = NULL,
+             email_otp_attempts = 0, updated_at = NOW()
+         WHERE id = $2
+         RETURNING id, name, email`,
+        [firebaseUid, customer.id]
+      );
+      customer = updated.rows[0];
+    } else {
+      const temporaryPasswordHash = await hashCustomerPassword(crypto.randomBytes(48).toString("hex"));
+      const inserted = await pool.query(
+        `INSERT INTO customers (name, email, password_hash, firebase_uid, email_verified)
+         VALUES ($1, $2, $3, $4, TRUE)
+         RETURNING id, name, email`,
+        [name, email, temporaryPasswordHash, firebaseUid]
+      );
+      customer = inserted.rows[0];
+      if (referringCustomer) {
+        await pool.query(
+          `INSERT INTO customer_referrals
+             (referrer_customer_id, referred_customer_id, referral_code)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (referred_customer_id) DO NOTHING`,
+          [referringCustomer.id, customer.id, referralCode]
+        );
+      }
+    }
+
+    return createCustomerSession(req, res, customer);
+  } catch (error) {
+    console.error("Firebase customer sign-in error:", error.message);
+    return res.status(401).json({ error: "We could not confirm your Firebase sign-in. Please sign in again." });
+  }
+});
 
 // CUSTOMER REGISTRATION
 app.post(

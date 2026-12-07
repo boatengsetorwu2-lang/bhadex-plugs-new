@@ -726,6 +726,17 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
     <p id="priceAlertsMessage" class="message" role="status"></p>
     <div id="priceAlertsList"></div>
   </section>
+  <section class="dashboard-card" id="deleteAccount" style="border-color:rgba(255,70,85,.55);">
+    <h2>Delete Account</h2>
+    <p class="muted">Permanently close your BHADEX PLUGS customer account. Your account profile, saved items and account-linked features will be removed. Order and payment records may be retained where needed for business, support or legal records.</p>
+    <form id="deleteAccountForm" style="display:grid;gap:12px;max-width:560px;">
+      <div class="form-group"><label for="deleteAccountPassword">Confirm your current password</label><input id="deleteAccountPassword" type="password" autocomplete="current-password" required></div>
+      <div class="form-group"><label for="deleteAccountConfirmation">Type DELETE to confirm</label><input id="deleteAccountConfirmation" type="text" autocomplete="off" maxlength="6" required></div>
+      <button class="logout-button" id="deleteAccountButton" type="submit">Permanently Delete My Account</button>
+    </form>
+    <p id="deleteAccountMessage" class="message" role="status" aria-live="polite"></p>
+  </section>
+
 
   <!-- LOYALTY REWARDS -->
   <section class="dashboard-card" id="rewards">
@@ -2278,7 +2289,7 @@ loadCustomerCancellations();
     wishlist: ["wishlist"],
     profile: ["settings"],
     support: ["reviews","support"],
-    settings: ["notificationSettings","priceAlerts","logoutSection"],
+    settings: ["notificationSettings","priceAlerts","deleteAccount","logoutSection"],
     staff: ["staffApplication"]
   };
   const tabs = Array.from(document.querySelectorAll("[data-account-tab]"));
@@ -2323,6 +2334,62 @@ loadCustomerCancellations();
   });
   const initial = location.hash.replace("#","");
   activate(groups[initial] ? initial : "overview", false);
+})();
+</script>
+
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+(() => {
+  const firebaseConfig = {
+    apiKey: "AIzaSyABshj6qocRuzPALQNNr5Y0hTAi536WgOk",
+    authDomain: "bhadex-plugs.firebaseapp.com",
+    projectId: "bhadex-plugs",
+    storageBucket: "bhadex-plugs.firebasestorage.app",
+    messagingSenderId: "397460750712",
+    appId: "1:397460750712:web:c9a8a39225a5746a28088d",
+    measurementId: "G-YQ4GPC9F02"
+  };
+  try { if (!firebase.apps.length) firebase.initializeApp(firebaseConfig); } catch (error) { console.warn("Firebase account reauthentication is unavailable."); }
+
+  const form = document.getElementById("deleteAccountForm");
+  if (!form) return;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const password = document.getElementById("deleteAccountPassword").value;
+    const confirmation = document.getElementById("deleteAccountConfirmation").value.trim();
+    const button = document.getElementById("deleteAccountButton");
+    const message = document.getElementById("deleteAccountMessage");
+    if (confirmation !== "DELETE") { message.textContent = 'Type DELETE exactly to confirm.'; return; }
+    if (!password) { message.textContent = 'Enter your current password to confirm.'; return; }
+    if (!window.confirm("This permanently closes your customer account. Continue?")) return;
+    button.disabled = true; button.textContent = "Deleting account..."; message.textContent = "Confirming your identity...";
+    try {
+      const headers = { "Content-Type": "application/json" };
+      let body = { password, confirmation };
+      if (window.firebase?.auth) {
+        const user = firebase.auth().currentUser;
+        if (user) {
+          const credential = firebase.auth.EmailAuthProvider.credential(user.email, password);
+          await user.reauthenticateWithCredential(credential);
+          headers.Authorization = "Bearer " + await user.getIdToken(true);
+          body = { confirmation };
+        }
+      }
+      const response = await fetch("/api/customer/delete-account", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify(body) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "We could not delete your account.");
+      message.textContent = result.message || "Your account has been deleted.";
+      message.className = "message success";
+      try { if (window.firebase?.auth) await firebase.auth().signOut(); } catch {}
+      setTimeout(() => { window.location.href = "login.html"; }, 1200);
+    } catch (error) {
+      message.textContent = error.message || "We could not delete your account. Please try again.";
+      message.className = "message";
+      button.disabled = false; button.textContent = "Permanently Delete My Account";
+    }
+  });
 })();
 </script>
 

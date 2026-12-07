@@ -16,20 +16,49 @@ const admin = require("firebase-admin");
 // Firebase Admin is enabled only when the service-account JSON is configured
 // in the hosting provider's private environment variables.
 let firebaseAuth = null;
+let firebaseAdminStatus = "missing_environment_variable";
 try {
   const serviceAccountValue = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (serviceAccountValue) {
-    const serviceAccount = JSON.parse(serviceAccountValue);
+  if (serviceAccountValue && serviceAccountValue.trim()) {
+    let serviceAccount;
+    try {
+      serviceAccount = JSON.parse(serviceAccountValue.replace(/^\\uFEFF/, "").trim());
+    } catch (parseError) {
+      firebaseAdminStatus = "invalid_service_account_json";
+      throw parseError;
+    }
+    if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
+      firebaseAdminStatus = "service_account_fields_missing";
+      throw new Error("Service account JSON is missing required fields.");
+    }
     if (!admin.apps.length) {
       admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount)
+        credential: admin.credential.cert({
+          projectId: serviceAccount.project_id,
+          clientEmail: serviceAccount.client_email,
+          privateKey: serviceAccount.private_key
+        })
       });
     }
     firebaseAuth = admin.auth();
+    firebaseAdminStatus = "ready";
   }
 } catch (firebaseSetupError) {
+  if (firebaseAdminStatus === "missing_environment_variable") {
+    firebaseAdminStatus = "credential_initialization_failed";
+  }
   console.error("Firebase Admin setup failed:", firebaseSetupError.message);
 }
+
+
+// Safe Firebase configuration diagnostic. Never returns credentials or key material.
+app.get("/api/health/firebase", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  return res.json({
+    configured: Boolean(firebaseAuth),
+    status: firebaseAuth ? "ready" : firebaseAdminStatus
+  });
+});
 
 const { pool, initializeDatabase } = require("./database");
 const createFeatureRouter = require("./features");

@@ -111,6 +111,7 @@ async function initializeDatabase() {
 
   await pool.query(`
     ALTER TABLE customers
+      ADD COLUMN IF NOT EXISTS firebase_uid VARCHAR(128),
       ADD COLUMN IF NOT EXISTS email_verified
         BOOLEAN NOT NULL DEFAULT TRUE,
       ADD COLUMN IF NOT EXISTS email_otp_hash TEXT,
@@ -130,6 +131,11 @@ async function initializeDatabase() {
   await pool.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS customers_email_lower_unique
     ON customers (LOWER(email));
+  `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS customers_firebase_uid_unique
+    ON customers (firebase_uid)
+    WHERE firebase_uid IS NOT NULL;
   `);
 
   await pool.query(`

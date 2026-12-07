@@ -85,46 +85,83 @@
   </div>
 </main>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
+const firebaseConfig = {
+  apiKey: "AIzaSyABshj6qocRuzPALQNNr5Y0hTAi536WgOk",
+  authDomain: "bhadex-plugs.firebaseapp.com",
+  projectId: "bhadex-plugs",
+  storageBucket: "bhadex-plugs.firebasestorage.app",
+  messagingSenderId: "397460750712",
+  appId: "1:397460750712:web:c9a8a39225a5746a28088d",
+  measurementId: "G-YQ4GPC9F02"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
 const form = document.getElementById("loginForm");
 const message = document.getElementById("message");
 const button = document.getElementById("loginButton");
+const legacyLogin = async (email, password) => {
+  const response = await fetch("/api/customer/login", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    credentials: "same-origin", body: JSON.stringify({ email, password })
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Login failed.");
+  window.location.href = "account.html";
+};
 
-// If this device already has a valid customer session, skip the login form.
 fetch("/api/customer/session", { credentials: "same-origin" })
-  .then(response => {
-    if (response.ok) window.location.replace("account.html");
-  })
+  .then(response => { if (response.ok) window.location.replace("account.html"); })
   .catch(() => {});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-
+  const email = document.getElementById("email").value.trim().toLowerCase();
+  const password = document.getElementById("password").value;
   button.disabled = true;
   button.textContent = "Logging in...";
   message.textContent = "";
-
   try {
-    const response = await fetch("/api/customer/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({
-        email: document.getElementById("email").value.trim(),
-        password: document.getElementById("password").value
-      })
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Login failed.");
+    let credential;
+    try {
+      credential = await auth.signInWithEmailAndPassword(email, password);
+    } catch (firebaseError) {
+      if (["auth/user-not-found", "auth/invalid-credential", "auth/wrong-password"].includes(firebaseError.code)) {
+        await legacyLogin(email, password);
+        return;
+      }
+      throw firebaseError;
     }
 
+    if (!credential.user.emailVerified) {
+      await credential.user.sendEmailVerification({
+        url: window.location.origin + "/login.html",
+        handleCodeInApp: false
+      });
+      await auth.signOut();
+      throw new Error("Please verify your email first. We have sent you a new verification link.");
+    }
+
+    const idToken = await credential.user.getIdToken(true);
+    const response = await fetch("/api/customer/firebase-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        name: localStorage.getItem("bhadexFirebaseName") || credential.user.displayName || "",
+        referralCode: localStorage.getItem("bhadexFirebaseReferral") || ""
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Unable to finish signing in.");
+    localStorage.removeItem("bhadexFirebaseName");
+    localStorage.removeItem("bhadexFirebaseReferral");
     window.location.href = "account.html";
   } catch (error) {
     message.style.color = "#ff5555";
-    message.textContent = error.message;
+    message.textContent = error.message || "Login failed. Please try again.";
   } finally {
     button.disabled = false;
     button.textContent = "Login";

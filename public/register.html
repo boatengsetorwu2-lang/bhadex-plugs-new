@@ -103,7 +103,7 @@
 
   <section id="registerSection">
     <h1>Create Account</h1>
-    <p>Join BHADEX PLUGS to manage and track your orders.</p>
+    <p>Create an account with email verification to manage and track your orders.</p>
 
     <form id="registerForm">
 
@@ -165,44 +165,6 @@
     </form>
   </section>
 
-  <section id="verificationSection" class="hidden">
-
-    <h1>Verify Your Email</h1>
-
-    <p>
-      We've sent a 6-digit verification code to
-      <strong id="verificationEmail"></strong>.
-      Enter the code below to activate your account.
-    </p>
-
-    <form id="verificationForm">
-
-      <label for="otp">6-Digit Verification Code</label>
-
-      <input
-        id="otp"
-        class="otp-input"
-        type="text"
-        inputmode="numeric"
-        pattern="[0-9]{6}"
-        maxlength="6"
-        placeholder="000000"
-        required
-        autocomplete="one-time-code"
-      >
-
-      <button type="submit" id="verifyButton">
-        Verify Email
-      </button>
-
-    </form>
-
-    <button type="button" id="resendButton">
-      Resend Verification Code
-    </button>
-
-  </section>
-
   <div id="message" role="status" aria-live="polite"></div>
 
   <div class="auth-footer">
@@ -212,179 +174,68 @@
 
 </main>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
-const registerSection = document.getElementById("registerSection");
-const verificationSection = document.getElementById("verificationSection");
-
+const firebaseConfig = {
+  apiKey: "AIzaSyABshj6qocRuzPALQNNr5Y0hTAi536WgOk",
+  authDomain: "bhadex-plugs.firebaseapp.com",
+  projectId: "bhadex-plugs",
+  storageBucket: "bhadex-plugs.firebasestorage.app",
+  messagingSenderId: "397460750712",
+  appId: "1:397460750712:web:c9a8a39225a5746a28088d",
+  measurementId: "G-YQ4GPC9F02"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
 const registerForm = document.getElementById("registerForm");
-const verificationForm = document.getElementById("verificationForm");
-
 const message = document.getElementById("message");
-const referralFromLink = new URLSearchParams(window.location.search).get("ref");
-if (referralFromLink) {
-  document.getElementById("referralCode").value = referralFromLink.trim().toUpperCase();
-}
-
 const registerButton = document.getElementById("registerButton");
-const verifyButton = document.getElementById("verifyButton");
-const resendButton = document.getElementById("resendButton");
-
-let registeredEmail = "";
+const referralFromLink = new URLSearchParams(window.location.search).get("ref");
+if (referralFromLink) document.getElementById("referralCode").value = referralFromLink.trim().toUpperCase();
 
 function showMessage(text, color = "#ff5555") {
   message.style.color = color;
   message.textContent = text;
 }
 
-function showVerification(email) {
-  registeredEmail = email;
-
-  registerSection.classList.add("hidden");
-  verificationSection.classList.remove("hidden");
-
-  document.getElementById("verificationEmail").textContent = email;
-
-  message.textContent = "";
-  document.getElementById("otp").focus();
-}
-
-// REGISTER
 registerForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-
   const name = document.getElementById("name").value.trim();
   const email = document.getElementById("email").value.trim().toLowerCase();
   const password = document.getElementById("password").value;
   const confirmPassword = document.getElementById("confirmPassword").value;
+  const referralCode = document.getElementById("referralCode").value.trim().toUpperCase();
 
-  if (password !== confirmPassword) {
-    showMessage("Your passwords do not match.");
-    return;
-  }
-
-  if (password.length < 10) {
-    showMessage("Your password must contain at least 10 characters.");
-    return;
-  }
+  if (password !== confirmPassword) return showMessage("Your passwords do not match.");
+  if (password.length < 10 || password.length > 128) return showMessage("Your password must contain 10 to 128 characters.");
+  if (name.length < 2) return showMessage("Please enter your full name.");
 
   registerButton.disabled = true;
-  registerButton.textContent = "Sending verification code...";
+  registerButton.textContent = "Creating account...";
   message.textContent = "";
-
   try {
-    const response = await fetch("/api/customer/register", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      credentials: "same-origin",
-      body: JSON.stringify({
-        name,
-        email,
-        password,
-        referralCode: document.getElementById("referralCode").value.trim()
-      })
+    const credential = await auth.createUserWithEmailAndPassword(email, password);
+    await credential.user.updateProfile({ displayName: name });
+    localStorage.setItem("bhadexFirebaseName", name);
+    if (referralCode) localStorage.setItem("bhadexFirebaseReferral", referralCode);
+    else localStorage.removeItem("bhadexFirebaseReferral");
+    await credential.user.sendEmailVerification({
+      url: window.location.origin + "/login.html",
+      handleCodeInApp: false
     });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Registration failed.");
-    }
-
-    showVerification(email);
-    showMessage(
-      "Verification code sent! Check your email inbox.",
-      "#4ade80"
-    );
-
+    showMessage("Account created. Firebase has sent a verification link to " + email + ". Open that email, verify your address, then return here and log in.", "#4ade80");
+    registerForm.reset();
   } catch (error) {
-    showMessage(error.message);
+    const messages = {
+      "auth/email-already-in-use": "An account with this email already exists. Please log in.",
+      "auth/invalid-email": "Please enter a valid email address.",
+      "auth/weak-password": "Please choose a stronger password."
+    };
+    showMessage(messages[error.code] || error.message || "Unable to create your account.");
   } finally {
     registerButton.disabled = false;
     registerButton.textContent = "Create Account";
-  }
-});
-
-// VERIFY EMAIL
-verificationForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  const code = document.getElementById("otp").value.trim();
-
-  if (!/^\d{6}$/.test(code)) {
-    showMessage("Enter the complete 6-digit verification code.");
-    return;
-  }
-
-  verifyButton.disabled = true;
-  verifyButton.textContent = "Verifying...";
-  message.textContent = "";
-
-  try {
-    const response = await fetch("/api/customer/verify-email", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      credentials: "same-origin",
-      body: JSON.stringify({
-        email: registeredEmail,
-        code
-      })
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Email verification failed.");
-    }
-
-    showMessage(
-      "Email verified successfully! Redirecting to your account...",
-      "#4ade80"
-    );
-
-    window.location.href = "account.html";
-
-  } catch (error) {
-    showMessage(error.message);
-  } finally {
-    verifyButton.disabled = false;
-    verifyButton.textContent = "Verify Email";
-  }
-});
-
-// RESEND CODE
-resendButton.addEventListener("click", async () => {
-  resendButton.disabled = true;
-  resendButton.textContent = "Sending new code...";
-
-  try {
-    const response = await fetch("/api/customer/resend-otp", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      credentials: "same-origin",
-      body: JSON.stringify({
-        email: registeredEmail
-      })
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Unable to resend code.");
-    }
-
-    showMessage(result.message, "#4ade80");
-
-  } catch (error) {
-    showMessage(error.message);
-  } finally {
-    resendButton.disabled = false;
-    resendButton.textContent = "Resend Verification Code";
   }
 });
 </script>

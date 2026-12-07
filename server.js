@@ -1873,6 +1873,74 @@ app.get(
   }
 );
 
+
+// CUSTOMER ACCOUNT DELETION
+app.post("/api/customer/delete-account", requireCustomer, passwordChangeLimiter, async (req, res) => {
+  const customerId = req.session.customerId;
+  const confirmation = String(req.body?.confirmation || "");
+  if (confirmation !== "DELETE") return res.status(400).json({ error: "Type DELETE exactly to confirm account deletion." });
+
+  let customer;
+  try {
+    const found = await pool.query(
+      "SELECT id, email, password_hash, firebase_uid FROM customers WHERE id = $1 LIMIT 1",
+      [customerId]
+    );
+    if (!found.rows.length) return res.status(404).json({ error: "Customer account not found." });
+    customer = found.rows[0];
+
+    if (customer.firebase_uid) {
+      if (!firebaseAuth) return res.status(503).json({ error: "Secure account verification is temporarily unavailable. Please try again later." });
+      const authorization = String(req.headers.authorization || "");
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) return res.status(401).json({ error: "Please sign in again to confirm account deletion." });
+      const decoded = await firebaseAuth.verifyIdToken(match[1]);
+      const authAge = Math.floor(Date.now() / 1000) - Number(decoded.auth_time || 0);
+      if (decoded.uid !== customer.firebase_uid || !decoded.email_verified || authAge < 0 || authAge > 300) {
+        return res.status(401).json({ error: "For your security, sign out and sign in again before deleting your account." });
+      }
+    } else {
+      const password = req.body?.password;
+      if (typeof password !== "string" || password.length > 128 || !(await verifyCustomerPassword(password, customer.password_hash))) {
+        return res.status(401).json({ error: "Your current password is incorrect." });
+      }
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM customers WHERE id = $1 FOR UPDATE", [customerId]);
+      const scrubEmail = "deleted-account-" + customerId + "@privacy.invalid";
+      await client.query("UPDATE product_reviews SET customer_email = $1, customer_id = NULL WHERE customer_id = $2", [scrubEmail, customerId]);
+      await client.query("UPDATE support_tickets SET customer_email = $1, customer_id = NULL WHERE customer_id = $2", [scrubEmail, customerId]);
+      await client.query("UPDATE refund_requests SET customer_email = $1, customer_id = NULL WHERE customer_id = $2", [scrubEmail, customerId]);
+      await client.query("UPDATE order_cancellation_requests SET customer_email = $1, customer_id = NULL WHERE customer_id = $2", [scrubEmail, customerId]);
+      await client.query("DELETE FROM abandoned_checkouts WHERE LOWER(customer_email) = LOWER($1)", [customer.email]);
+      await client.query("DELETE FROM customers WHERE id = $1", [customerId]);
+      await client.query("COMMIT");
+    } catch (dbError) {
+      await client.query("ROLLBACK");
+      throw dbError;
+    } finally {
+      client.release();
+    }
+
+    if (customer.firebase_uid && firebaseAuth) {
+      try { await firebaseAuth.deleteUser(customer.firebase_uid); }
+      catch (firebaseDeleteError) { console.error("Firebase user cleanup after account deletion failed:", firebaseDeleteError.message); }
+    }
+
+    req.session.destroy(error => {
+      if (error) console.error("Deleted customer session cleanup failed:", error.message);
+      res.clearCookie("connect.sid");
+      return res.json({ success: true, message: "Your customer account has been deleted. Necessary order and payment records may remain in store records." });
+    });
+  } catch (error) {
+    console.error("Customer account deletion error:", error.message);
+    return res.status(500).json({ error: "We could not delete your account right now. Please try again later." });
+  }
+});
+
 // CUSTOMER LOGOUT
 app.post("/api/customer/logout", requireCustomer, (req, res) => {
   req.session.destroy(error => {

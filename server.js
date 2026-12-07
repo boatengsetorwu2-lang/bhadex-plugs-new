@@ -945,10 +945,6 @@ app.post("/api/customer/firebase-session", customerLoginLimiter, async (req, res
     if (!decoded.email_verified || !validEmail(email) || !firebaseUid) {
       return res.status(403).json({ error: "Please verify your email address before continuing." });
     }
-    if (name.length < 2) {
-      return res.status(400).json({ error: "Please add your name to your Firebase profile and sign in again." });
-    }
-
     let referringCustomer = null;
     if (referralCode) {
       const referralOwner = await pool.query(
@@ -990,6 +986,9 @@ app.post("/api/customer/firebase-session", customerLoginLimiter, async (req, res
       );
       customer = updated.rows[0];
     } else {
+      if (name.length < 2) {
+        return res.status(400).json({ error: "Please add your name to your Firebase profile and sign in again." });
+      }
       const temporaryPasswordHash = await hashCustomerPassword(crypto.randomBytes(48).toString("hex"));
       const inserted = await pool.query(
         `INSERT INTO customers (name, email, password_hash, firebase_uid, email_verified)

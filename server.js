@@ -51,6 +51,13 @@ try {
 }
 
 
+const { pool, initializeDatabase } = require("./database");
+const createFeatureRouter = require("./features");
+const createOperationsRouter = require("./operations");
+const createAutomationRouter = require("./automation");
+
+const app = express();
+
 // Safe Firebase configuration diagnostic. Never returns credentials or key material.
 app.get("/api/health/firebase", (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -59,13 +66,6 @@ app.get("/api/health/firebase", (req, res) => {
     status: firebaseAuth ? "ready" : firebaseAdminStatus
   });
 });
-
-const { pool, initializeDatabase } = require("./database");
-const createFeatureRouter = require("./features");
-const createOperationsRouter = require("./operations");
-const createAutomationRouter = require("./automation");
-
-const app = express();
 const PORT = process.env.PORT || 10000;
 const scryptAsync = promisify(crypto.scrypt);
 

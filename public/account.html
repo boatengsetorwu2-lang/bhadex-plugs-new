@@ -2374,7 +2374,7 @@ loadCustomerCancellations();
           const credential = firebase.auth.EmailAuthProvider.credential(user.email, password);
           await user.reauthenticateWithCredential(credential);
           headers.Authorization = "Bearer " + await user.getIdToken(true);
-          body = { confirmation };
+          // Keep the password in the body for legacy accounts; Firebase-linked accounts use the verified token.
         }
       }
       const response = await fetch("/api/customer/delete-account", { method: "POST", credentials: "same-origin", headers, body: JSON.stringify(body) });
